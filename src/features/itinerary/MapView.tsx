@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import { ItineraryItem } from '../../types';
 import L from 'leaflet';
 import { useTranslation } from '../../shared/contexts/LocalizationContext';
-import { resolveLocationInput } from './services/mapUrlService';
+import { isShortGoogleMapsUrl, resolveLocationInput } from './services/mapUrlService';
 import { searchFreePlaces } from './services/searchPlaceService';
 import { enrichAirportCoords } from '../flights/services/airportCoordsService';
 
@@ -14,6 +14,7 @@ import { renderToString } from 'react-dom/server';
 
 interface Props {
   items: ItineraryItem[];
+  destination?: string;
   onAddSearchResult?: (placeName: string, lat: number, lng: number) => void;
   activeItemId?: string | null;
   onMarkerClick?: (id: string) => void;
@@ -620,8 +621,8 @@ const fetchOSRM = async (
   };
 };
 
-export const MapView: React.FC<Props> = ({ items, onAddSearchResult, activeItemId, onMarkerClick, hasBottomCards, visibilityTrigger }) => {
-  const { language } = useTranslation();
+export const MapView: React.FC<Props> = ({ items, destination, onAddSearchResult, activeItemId, onMarkerClick, hasBottomCards, visibilityTrigger }) => {
+  const { t, language } = useTranslation();
   const isEn = language?.startsWith('en');
 
   const [legsRouteInfo, setLegsRouteInfo] = useState<LegRouteInfo[]>([]);
@@ -660,6 +661,7 @@ export const MapView: React.FC<Props> = ({ items, onAddSearchResult, activeItemI
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [isExpandingShortUrl, setIsExpandingShortUrl] = useState(false);
   const [mapRef, setMapRef] = useState<L.Map | null>(null);
 
   // Enrich legacy/already-created airport items missing coordinates with fallback airport coords
@@ -668,13 +670,39 @@ export const MapView: React.FC<Props> = ({ items, onAddSearchResult, activeItemI
     [items]
   );
 
+  // Filter out any items where lat or lng is missing, null, or undefined
+  const validItems = useMemo(
+    () =>
+      resolvedItems.filter(
+        i =>
+          i.lat != null &&
+          i.lng != null &&
+          Number.isFinite(Number(i.lat)) &&
+          Number.isFinite(Number(i.lng)) &&
+          i.type !== 'Transport'
+      ),
+    [resolvedItems]
+  );
+
+  const anchorPoints = useMemo(
+    () =>
+      validItems.map((i) => ({
+        lat: Number(i.lat),
+        lng: Number(i.lng),
+      })),
+    [validItems]
+  );
+
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if(!searchQuery.trim()) return;
+    const queryTrimmed = searchQuery.trim();
+    if (!queryTrimmed) return;
+    const isShortUrl = isShortGoogleMapsUrl(queryTrimmed);
     setIsSearching(true);
+    setIsExpandingShortUrl(isShortUrl);
     try {
-      // 1. Resolve raw coordinates or Google Maps URL using mapUrlService (prioritizing exact POI pin coordinates)
-      const resolved = resolveLocationInput(searchQuery);
+      // 1. Resolve raw coordinates or full Google Maps URL using mapUrlService (prioritizing exact POI pin coordinates)
+      const resolved = resolveLocationInput(queryTrimmed);
       if (resolved) {
         let addressNotice = isEn ? 'Location from Google Maps' : '來自 Google Maps 的定位';
         if (resolved.source === 'data_pin') {
@@ -690,14 +718,13 @@ export const MapView: React.FC<Props> = ({ items, onAddSearchResult, activeItemI
           lon: resolved.lng,
           source: resolved.source === 'raw_coords' ? 'raw_coords' : 'google_url',
         }]);
-        setIsSearching(false);
         return;
       }
 
       // 2. Check existing items in itinerary to allow quick jumps
       const existingMatches = resolvedItems.filter(i => 
         i.placeName && 
-        i.placeName.toLowerCase().includes(searchQuery.toLowerCase()) && 
+        i.placeName.toLowerCase().includes(queryTrimmed.toLowerCase()) && 
         i.lat != null && 
         i.lng != null &&
         i.type !== 'Transport'
@@ -719,15 +746,14 @@ export const MapView: React.FC<Props> = ({ items, onAddSearchResult, activeItemI
           }
         }
         
-        const exactMatch = itineraryMatches.find(m => m.display_name.toLowerCase() === searchQuery.toLowerCase());
+        const exactMatch = itineraryMatches.find(m => m.display_name.toLowerCase() === queryTrimmed.toLowerCase());
         if (exactMatch) {
             setSearchResults([exactMatch]);
-            setIsSearching(false);
             return;
         }
       }
 
-      // 3. Free Multi-Engine Search (Komoot Photon + OSM Nominatim, with Viewbox/Proximity Bias)
+      // 3. Free Multi-Engine Search (Komoot Photon + OSM Nominatim + Short URL Expansion, with Destination & Anchor Bias)
       // Zero Google API tokens consumed!
       let mapCenterLat: number | undefined;
       let mapCenterLng: number | undefined;
@@ -751,10 +777,12 @@ export const MapView: React.FC<Props> = ({ items, onAddSearchResult, activeItemI
         } catch(e) {}
       }
 
-      const freePlaces = await searchFreePlaces(searchQuery, {
+      const freePlaces = await searchFreePlaces(queryTrimmed, {
         lat: mapCenterLat,
         lng: mapCenterLng,
         viewbox,
+        destination,
+        anchorPoints,
         language: language === 'en' ? 'en' : 'zh-TW',
         limit: 6,
       });
@@ -771,12 +799,12 @@ export const MapView: React.FC<Props> = ({ items, onAddSearchResult, activeItemI
       const combinedResults = [...itineraryMatches, ...freeItems];
 
       if (combinedResults.length === 0) {
-        if (searchQuery.includes('maps.app.goo.gl')) {
+        if (isShortUrl) {
           setSearchResults([{
-            display_name: isEn ? 'Please use full Google Maps URL' : '請使用完整 Google Maps 網址',
+            display_name: isEn ? 'Could not expand short Google Maps URL' : '無法展開此短網址',
             lat: '0', lon: '0',
             isErrorHint: true,
-            hint: isEn ? 'Short URLs cannot be resolved directly due to CORS. Please open it in a browser and paste the full URL (containing @ coordinates).' : '短網址因安全限制無法直接解析。請在瀏覽器點開連結後，複製網址列的「完整網址」（包含座標），直接貼上即可！'
+            hint: isEn ? 'Unable to expand this short link right now. Please open it in a browser and paste the full Google Maps URL instead.' : '目前無法自動展開此短網址。請在瀏覽器點開後，複製完整 Google Maps 網址再貼上。'
           }]);
         } else {
           setSearchResults([{
@@ -791,8 +819,10 @@ export const MapView: React.FC<Props> = ({ items, onAddSearchResult, activeItemI
       }
     } catch (e) {
       console.error('Search error:', e);
+    } finally {
+      setIsSearching(false);
+      setIsExpandingShortUrl(false);
     }
-    setIsSearching(false);
   };
 
   const handleAddResult = (result: any) => {
@@ -830,19 +860,6 @@ export const MapView: React.FC<Props> = ({ items, onAddSearchResult, activeItemI
     setSearchResults([]);
   };
 
-  // Filter out any items where lat or lng is missing, null, or undefined
-  const validItems = useMemo(
-    () =>
-      resolvedItems.filter(
-        i =>
-          i.lat != null &&
-          i.lng != null &&
-          Number.isFinite(Number(i.lat)) &&
-          Number.isFinite(Number(i.lng)) &&
-          i.type !== 'Transport'
-      ),
-    [resolvedItems]
-  );
   const pathPositions: [number, number][] = useMemo(
     () => validItems.map(i => [Number(i.lat), Number(i.lng)]),
     [validItems]
@@ -1012,6 +1029,16 @@ export const MapView: React.FC<Props> = ({ items, onAddSearchResult, activeItemI
               {isSearching ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
             </div>
          </form>
+         {isSearching && isExpandingShortUrl && (
+           <div
+             data-testid="map-expanding-short-url"
+             aria-live="polite"
+             className="pointer-events-auto inline-flex items-center gap-2 self-start px-3.5 py-2 rounded-2xl bg-white/95 dark:bg-[#14171F]/95 backdrop-blur-2xl border border-ns-blue/25 shadow-sm text-xs font-bold text-ns-blue whitespace-nowrap shrink-0"
+           >
+             <Loader2 size={13} className="animate-spin shrink-0" />
+             <span>{t('mapExpandingShortUrl')}</span>
+           </div>
+         )}
          {searchResults.length > 0 && (
            <div className="bg-white/95 dark:bg-[#121318]/95 backdrop-blur-2xl shadow-2xl shadow-black/10 rounded-2xl p-2 overflow-hidden pointer-events-auto max-h-72 overflow-y-auto custom-scrollbar flex flex-col gap-1 border border-slate-100 dark:border-white/[0.12] animate-in fade-in slide-in-from-top-2">
              <div className="flex justify-between items-center px-3 pt-1 pb-2 border-b border-slate-100 dark:border-white/[0.08] mb-1">
@@ -1037,6 +1064,9 @@ export const MapView: React.FC<Props> = ({ items, onAddSearchResult, activeItemI
                    )}
                    {r.source === 'osm' && (
                      <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 shrink-0">OSM</span>
+                   )}
+                   {r.source === 'wikidata' && (
+                     <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-ns-amber/15 text-ns-amber whitespace-nowrap shrink-0">Wiki</span>
                    )}
                    {r.source === 'itinerary' && (
                      <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 shrink-0">{isEn ? 'Itinerary' : '行程景點'}</span>

@@ -1,7 +1,9 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
+  Check,
   ChevronDown,
   Compass,
+  Copy,
   HelpCircle,
   MapPin,
   Plane,
@@ -12,6 +14,7 @@ import {
 } from "lucide-react";
 import { Language, Theme } from "../types";
 import { PublicPageShell } from "./LegalPages";
+import { buildAppleShortcutsLinks } from "../shared/services/pwaService";
 
 export interface GuidePageProps {
   language: Language;
@@ -131,12 +134,12 @@ const CORE_WORKFLOWS: WorkflowSection[] = [
     icon: Smartphone,
     tone: "bg-ns-blue/12 text-ns-blue border-ns-blue/20",
     title: {
-      zh: "安裝 PWA 到主畫面",
-      en: "Install PWA to Home Screen",
+      zh: "安裝 PWA 到主畫面與 iPhone 分享捷徑",
+      en: "Install PWA & iPhone Share Sheet Shortcut",
     },
     summary: {
-      zh: "無需透過商店下載，從 Safari 或 Chrome 將 Go Travel 加入主畫面即可享全螢幕體驗與離線檢視。",
-      en: "Add Go Travel directly from Safari or Chrome for full-screen launch, offline trip viewing, and Apple Shortcuts deep links.",
+      zh: "無需透過商店下載，將 Go Travel 加入主畫面享全螢幕離線體驗，並可透過 iPhone 捷徑從 Google Maps 或 Safari 原生分享表單一鍵收錄景點。",
+      en: "Add Go Travel to your Home Screen for full-screen offline access, and set up an Apple Shortcut to save places directly from Google Maps or Safari's Share Sheet.",
     },
     bullets: {
       zh: [
@@ -150,6 +153,19 @@ const CORE_WORKFLOWS: WorkflowSection[] = [
     },
   },
 ];
+
+const SHARE_SHEET_SHORTCUT_STEPS: { zh: string[]; en: string[] } = {
+  zh: [
+    "在 iPhone「捷徑」App 新增捷徑，點資訊 i 開啟「在分享表單中顯示」（接收：URL、文字）",
+    "加入動作「URL 編碼」（輸入選「捷徑輸入」）",
+    "加入動作「打開 URL」，貼上下方範本前綴並接上「URL 編碼後的文字」",
+  ],
+  en: [
+    'Create a new shortcut in Apple Shortcuts, tap Info (i), and enable "Show in Share Sheet" (Accept: URLs, Text)',
+    'Add the "URL Encode" action (input: "Shortcut Input")',
+    'Add the "Open URLs" action, paste the prefix below, and append "URL Encoded Text"',
+  ],
+};
 
 interface FaqItem {
   question: { zh: string; en: string };
@@ -231,6 +247,25 @@ export const GuidePage: React.FC<GuidePageProps> = ({
 }) => {
   const isEn = language === "en";
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [copiedPrefix, setCopiedPrefix] = useState<boolean>(false);
+
+  const shareSheetPrefixUrl = useMemo(() => {
+    const origin =
+      typeof window !== "undefined" && window.location?.origin
+        ? window.location.origin
+        : "https://gotravel.app";
+    return buildAppleShortcutsLinks(origin).quickSavePlace;
+  }, []);
+
+  const handleCopyPrefix = async () => {
+    try {
+      await navigator.clipboard.writeText(shareSheetPrefixUrl);
+      setCopiedPrefix(true);
+      setTimeout(() => setCopiedPrefix(false), 2000);
+    } catch {
+      // Ignore clipboard permission errors in restricted contexts
+    }
+  };
 
   const toggleFaq = (idx: number) => {
     setOpenFaqIndex((prev) => (prev === idx ? null : idx));
@@ -338,6 +373,72 @@ export const GuidePage: React.FC<GuidePageProps> = ({
                     </li>
                   ))}
                 </ul>
+
+                {workflow.step === "05" && (
+                  <div
+                    data-testid="guide-ios-share-sheet-shortcut"
+                    className="rounded-2xl bg-[#F0F2F5]/85 dark:bg-[#1B1F2A]/85 border border-black/[0.06] dark:border-white/[0.08] p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-ns-indigo/12 text-ns-indigo border border-ns-indigo/20 text-[11px] font-black whitespace-nowrap shrink-0">
+                        <Share2 size={12} className="shrink-0" />
+                        <span>
+                          {isEn ? "Save to Go Travel" : "收錄到 Go Travel"}
+                        </span>
+                      </span>
+                      <span className="text-xs font-extrabold text-[#1A1D23] dark:text-[#ECEFF4]">
+                        {isEn
+                          ? "iPhone Share Sheet Shortcut (3 Steps)"
+                          : "iPhone 分享表單捷徑（3 步驟設定）"}
+                      </span>
+                    </div>
+
+                    <ol className="space-y-2">
+                      {SHARE_SHEET_SHORTCUT_STEPS[language].map(
+                        (stepText, stepIdx) => (
+                          <li key={stepIdx} className="flex items-start gap-2.5">
+                            <span className="w-5 h-5 rounded-full bg-ns-blue/12 text-ns-blue border border-ns-blue/20 text-[11px] font-mono font-black tabular-nums flex items-center justify-center leading-none shrink-0 mt-0.5">
+                              {stepIdx + 1}
+                            </span>
+                            <span className="text-xs sm:text-sm font-medium text-[#1A1D23] dark:text-[#ECEFF4] leading-relaxed">
+                              {stepText}
+                            </span>
+                          </li>
+                        )
+                      )}
+                    </ol>
+
+                    <div className="px-3 py-2 rounded-xl bg-white dark:bg-[#14171F] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2">
+                      <code
+                        data-testid="guide-share-sheet-prefix"
+                        className="text-[11px] font-mono font-semibold text-[#1A1D23] dark:text-[#ECEFF4] truncate flex-1 min-w-0"
+                      >
+                        {shareSheetPrefixUrl}
+                      </code>
+                      <button
+                        type="button"
+                        data-testid="guide-copy-share-sheet-prefix"
+                        onClick={() => void handleCopyPrefix()}
+                        className="h-8 px-3 rounded-full bg-[#F0F2F5] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] border border-black/[0.06] dark:border-white/[0.10] text-[#1A1D23] dark:text-[#ECEFF4] text-[11px] font-black inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer"
+                      >
+                        {copiedPrefix ? (
+                          <Check size={12} className="text-ns-green shrink-0" />
+                        ) : (
+                          <Copy size={12} className="text-ns-blue shrink-0" />
+                        )}
+                        <span>
+                          {copiedPrefix
+                            ? isEn
+                              ? "Copied"
+                              : "已複製"
+                            : isEn
+                              ? "Copy Prefix"
+                              : "複製前綴"}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </article>
             );
           })}

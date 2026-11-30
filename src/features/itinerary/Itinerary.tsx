@@ -10,7 +10,11 @@ import {
 import { DateTimeUtils } from '../../shared/services/dateTimeUtils';
 import { useTranslation } from "../../shared/contexts/LocalizationContext";
 import { supabase } from '../../shared/services/storageService';
-import { resolveLocationInput } from './services/mapUrlService';
+import {
+  isShortGoogleMapsUrl,
+  resolveLocationInput,
+  resolveLocationInputAsync,
+} from './services/mapUrlService';
 import { searchFreePlaces } from './services/searchPlaceService';
 import { DailyWeatherForecast, fetchDayWeather } from './services/weatherService';
 import { reorderAnchorsWithSmartTime, recalculateTransportSegment } from './services/itineraryReorderService';
@@ -94,6 +98,7 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const [isMobileCardsCollapsed, setIsMobileCardsCollapsed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isExpandingShortUrl, setIsExpandingShortUrl] = useState(false);
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
   const [dragOverItemId, setDragOverItemId] = useState<string | null>(null);
   const [dragDirection, setDragDirection] = useState<'above' | 'below'>('above');
@@ -319,6 +324,21 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
   const mapItems = React.useMemo(
     () => displayItems.map((item) => enrichAirportCoords(item)),
     [displayItems]
+  );
+
+  const dayAnchorPoints = React.useMemo(
+    () =>
+      mapItems
+        .filter(
+          (i) =>
+            i.type !== 'Transport' &&
+            i.lat != null &&
+            i.lng != null &&
+            Number.isFinite(Number(i.lat)) &&
+            Number.isFinite(Number(i.lng))
+        )
+        .map((i) => ({ lat: Number(i.lat), lng: Number(i.lng) })),
+    [mapItems]
   );
 
   // Recalculates transport times/durations based on neighbor items
@@ -557,13 +577,29 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
     setIsSaving(true);
     const targetDate = editingItem.date || currentDay.date;
     let finalItem = { ...editingItem, date: targetDate };
-    
-    // Automatically parse Google Maps URL or raw coordinates if pasted into placeName
-    const resolvedUrl = resolveLocationInput(finalItem.placeName);
+
+    // Automatically parse Google Maps URL (including short links) or raw coordinates if pasted into placeName
+    const isShortUrl = isShortGoogleMapsUrl(finalItem.placeName);
+    let resolvedUrl: (ReturnType<typeof resolveLocationInput> & { expandedUrl?: string }) | null = null;
+    if (isShortUrl) {
+      setIsExpandingShortUrl(true);
+      try {
+        resolvedUrl = await resolveLocationInputAsync(finalItem.placeName);
+      } catch (e) {
+        console.error('Failed to expand short Google Maps URL:', e);
+      } finally {
+        setIsExpandingShortUrl(false);
+      }
+    } else {
+      resolvedUrl = resolveLocationInput(finalItem.placeName);
+    }
     if (resolvedUrl) {
       finalItem.placeName = resolvedUrl.placeName;
       finalItem.lat = resolvedUrl.lat;
       finalItem.lng = resolvedUrl.lng;
+      if (resolvedUrl.expandedUrl) {
+        finalItem.googleMapsUrl = resolvedUrl.expandedUrl;
+      }
     }
 
     if (finalItem.type !== 'Transport') {
@@ -572,7 +608,7 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
         const nameChanged = !originalItem || originalItem.placeName !== finalItem.placeName;
         const alreadyHasCoords = finalItem.lat != null && finalItem.lng != null;
 
-        if (nameChanged && !alreadyHasCoords) {
+        if (nameChanged && !alreadyHasCoords && !isShortUrl) {
             // First try to find if this place name already exists in the itinerary with coordinates
             const existingItem = displayItems.find(i => 
                 i.id !== finalItem.id && 
@@ -587,12 +623,10 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
                 finalItem.lng = existingItem.lng;
             } else {
                 try {
-                    // Try to find an existing anchor item to use as proximity bias
-                    const refItem = displayItems.find(i => i.lat != null && i.lng != null && !isNaN(Number(i.lat)));
                     const freeResults = await searchFreePlaces(finalItem.placeName, {
                         language: language === 'en' ? 'en' : 'zh-TW',
-                        lat: refItem?.lat ? Number(refItem.lat) : undefined,
-                        lng: refItem?.lng ? Number(refItem.lng) : undefined,
+                        destination: trip.destination,
+                        anchorPoints: dayAnchorPoints,
                         limit: 1
                     });
                     if (freeResults && freeResults.length > 0) {
@@ -603,7 +637,7 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
                     console.error('Failed to geocode with searchFreePlaces:', e);
                 }
             } // Close else
-        } // Close if (nameChanged && !alreadyHasCoords)
+        } // Close if (nameChanged && !alreadyHasCoords && !isShortUrl)
         // Precise coords (e.g. from Google Places) are always preserved as-is
     }
     
@@ -834,6 +868,7 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
             }>
               <MapView
                 items={mapItems}
+                destination={trip.destination}
                 onAddSearchResult={handleAddSearchResult}
                 activeItemId={highlightedId}
                 onMarkerClick={(id) => { selectionSourceRef.current = 'map'; setHighlightedId(id); }}
@@ -1241,6 +1276,16 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
                         className={`w-full bg-slate-50 dark:bg-white/[0.05] p-4 sm:p-5 rounded-2xl sm:rounded-3xl font-bold border-2 outline-none shadow-sm transition-all ${nameError ? 'border-red-500 bg-red-50/10 focus:ring-4 focus:ring-red-500/20 animate-pulse-soft' : 'border-slate-100 dark:border-white/[0.08] focus:ring-2 focus:ring-primary/20 dark:text-white'}`}
                       />
                     )}
+                    {isExpandingShortUrl && (
+                      <div
+                        data-testid="itinerary-expanding-short-url"
+                        aria-live="polite"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ns-blue/10 dark:bg-ns-blue/15 border border-ns-blue/20 text-[11px] font-bold text-ns-blue whitespace-nowrap shrink-0"
+                      >
+                        <Loader2 size={12} className="animate-spin shrink-0" />
+                        <span>{t('mapExpandingShortUrl')}</span>
+                      </div>
+                    )}
                   </div>
                   <div className="space-y-2 relative">
                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('time')}</label>
@@ -1279,7 +1324,7 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
                     className="order-1 sm:order-2 flex-1 py-4 sm:py-5 bg-primary hover:bg-primary/90 text-white rounded-2xl sm:rounded-3xl font-black shadow-sm hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2"
                   >
                     {isSaving && <Loader2 size={16} className="animate-spin" />}
-                    {t('save')}
+                    {isExpandingShortUrl ? t('mapExpandingShortUrl') : t('save')}
                   </button>
                   <button 
                     onClick={() => setIsFormOpen(false)}
