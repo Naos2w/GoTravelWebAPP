@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Calendar,
@@ -6,6 +6,7 @@ import {
   Clock,
   FolderKanban,
   Link2,
+  Loader2,
   MapPin,
   Utensils,
   X,
@@ -13,8 +14,30 @@ import {
 import { ItineraryItem, Trip } from "../../types";
 import { useTranslation } from "../contexts/LocalizationContext";
 import { InfoTip } from "./InfoTip";
-import { deriveSharedPlaceName } from "../services/pwaService";
-import { resolveLocationInput } from "../../features/itinerary/services/mapUrlService";
+import {
+  deriveSharedPlaceName,
+  extractFirstHttpUrl,
+} from "../services/pwaService";
+import {
+  isShortGoogleMapsUrl,
+  ParsedPlaceInfo,
+  resolveLocationInput,
+  resolveLocationInputAsync,
+} from "../../features/itinerary/services/mapUrlService";
+
+const isGenericPlaceName = (name: string): boolean => {
+  const trimmed = name.trim();
+  if (!trimmed) return true;
+  return (
+    trimmed === "Google Maps 標記地點" ||
+    trimmed === "Google Maps 位置" ||
+    trimmed === "自訂座標地點" ||
+    /^https?:\/\//i.test(trimmed) ||
+    /^(google\s*(maps|地圖)|maps\.app\.goo\.gl|goo\.gl|shared\s*location|dropped\s*pin)$/i.test(
+      trimmed
+    )
+  );
+};
 
 export interface ShareTargetModalProps {
   isOpen: boolean;
@@ -55,14 +78,28 @@ export const ShareTargetModal: React.FC<ShareTargetModalProps> = ({
 }) => {
   const { t } = useTranslation();
 
+  const extractedUrl = useMemo(
+    () =>
+      extractFirstHttpUrl(initialUrl) ||
+      extractFirstHttpUrl(initialText) ||
+      extractFirstHttpUrl(initialTitle) ||
+      (initialUrl || "").trim(),
+    [initialUrl, initialText, initialTitle]
+  );
+
   const parsedLocation = useMemo(
-    () => (initialUrl ? resolveLocationInput(initialUrl) : null),
-    [initialUrl]
+    () => (extractedUrl ? resolveLocationInput(extractedUrl) : null),
+    [extractedUrl]
   );
 
   const computedInitialName = useMemo(
-    () => deriveSharedPlaceName(initialTitle, initialText, initialUrl),
-    [initialTitle, initialText, initialUrl]
+    () =>
+      deriveSharedPlaceName(
+        initialTitle,
+        initialText || initialUrl,
+        extractedUrl
+      ),
+    [initialTitle, initialText, initialUrl, extractedUrl]
   );
 
   const [placeName, setPlaceName] = useState<string>(computedInitialName);
@@ -76,15 +113,59 @@ export const ShareTargetModal: React.FC<ShareTargetModalProps> = ({
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(0);
   const [time, setTime] = useState<string>("12:00");
   const [nameError, setNameError] = useState<boolean>(false);
+  const [resolvedLocation, setResolvedLocation] = useState<
+    (ParsedPlaceInfo & { expandedUrl?: string }) | null
+  >(null);
+  const [isExpandingUrl, setIsExpandingUrl] = useState<boolean>(false);
+  const userEditedNameRef = useRef<boolean>(false);
 
   // Sync defaults when modal opens or payload changes
   useEffect(() => {
     if (!isOpen) return;
+    userEditedNameRef.current = false;
     setPlaceName(computedInitialName);
     setNameError(false);
     setPlaceType("Place");
     setTime("12:00");
   }, [isOpen, computedInitialName]);
+
+  // Auto-expand short Google Maps URLs (maps.app.goo.gl / goo.gl/maps) on open
+  useEffect(() => {
+    if (!isOpen || !extractedUrl || !isShortGoogleMapsUrl(extractedUrl)) {
+      setResolvedLocation(null);
+      setIsExpandingUrl(false);
+      return;
+    }
+
+    let cancelled = false;
+    setResolvedLocation(null);
+    setIsExpandingUrl(true);
+
+    resolveLocationInputAsync(extractedUrl)
+      .then((result) => {
+        if (cancelled) return;
+        if (result) {
+          setResolvedLocation(result);
+          if (!userEditedNameRef.current && result.placeName) {
+            setPlaceName((prev) =>
+              isGenericPlaceName(prev) ? result.placeName : prev
+            );
+          }
+        }
+      })
+      .catch(() => {
+        // Keep original URL if expansion fails
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsExpandingUrl(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, extractedUrl]);
 
   // Keep selectedTripId valid when trips load asynchronously
   useEffect(() => {
@@ -136,6 +217,14 @@ export const ShareTargetModal: React.FC<ShareTargetModalProps> = ({
   const safeDayIdx =
     itinerary.length > 0 ? Math.min(selectedDayIdx, itinerary.length - 1) : 0;
 
+  const effectiveLocation = resolvedLocation || parsedLocation;
+  const effectiveUrl = (
+    resolvedLocation?.expandedUrl ||
+    extractedUrl ||
+    initialUrl ||
+    ""
+  ).trim();
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = placeName.trim();
@@ -145,7 +234,7 @@ export const ShareTargetModal: React.FC<ShareTargetModalProps> = ({
     }
     if (!selectedTrip) return;
 
-    const cleanUrl = (initialUrl || "").trim();
+    const cleanUrl = effectiveUrl;
     const targetDate =
       itinerary[safeDayIdx]?.date || selectedTrip.startDate || getTodayDateStr();
 
@@ -160,8 +249,8 @@ export const ShareTargetModal: React.FC<ShareTargetModalProps> = ({
       time: time || "12:00",
       placeName: trimmedName,
       type: placeType,
-      ...(parsedLocation
-        ? { lat: parsedLocation.lat, lng: parsedLocation.lng }
+      ...(effectiveLocation
+        ? { lat: effectiveLocation.lat, lng: effectiveLocation.lng }
         : {}),
       ...(cleanUrl ? { googleMapsUrl: cleanUrl, note: cleanUrl } : {}),
     };
@@ -263,6 +352,7 @@ export const ShareTargetModal: React.FC<ShareTargetModalProps> = ({
                   type="text"
                   value={placeName}
                   onChange={(e) => {
+                    userEditedNameRef.current = true;
                     setPlaceName(e.target.value);
                     if (nameError) setNameError(false);
                   }}
@@ -280,16 +370,37 @@ export const ShareTargetModal: React.FC<ShareTargetModalProps> = ({
                 )}
               </div>
 
+              {/* Short URL Expansion Status Pill */}
+              {isExpandingUrl && (
+                <div
+                  data-testid="share-expanding-pill"
+                  aria-live="polite"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-ns-blue/10 dark:bg-ns-blue/15 border border-ns-blue/20 text-[11px] font-bold text-ns-blue whitespace-nowrap shrink-0"
+                >
+                  <Loader2 size={12} className="animate-spin shrink-0" />
+                  <span>{t("pwaShareExpandingUrl")}</span>
+                </div>
+              )}
+
               {/* Shared URL Preview Pill */}
-              {initialUrl && (
+              {effectiveUrl && (
                 <div
                   data-testid="share-url-preview"
                   className="px-3 py-2 rounded-xl bg-ns-green/10 dark:bg-ns-green/12 border border-ns-green/20 flex items-center gap-2 min-w-0"
                 >
                   <Link2 size={14} className="text-ns-green shrink-0" />
                   <span className="text-[11px] font-mono font-semibold text-[#1A1D23] dark:text-[#ECEFF4] truncate flex-1 min-w-0">
-                    {initialUrl}
+                    {effectiveUrl}
                   </span>
+                  {!isExpandingUrl && effectiveLocation && (
+                    <span
+                      data-testid="share-resolved-coords"
+                      title={t("pwaShareCoordsReady")}
+                      className="text-[10px] font-mono font-bold tabular-nums px-1.5 py-0.5 rounded-md bg-ns-green/15 text-ns-green whitespace-nowrap shrink-0"
+                    >
+                      {effectiveLocation.lat.toFixed(4)}, {effectiveLocation.lng.toFixed(4)}
+                    </span>
+                  )}
                 </div>
               )}
 

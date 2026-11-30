@@ -11,6 +11,7 @@ import {
   Copy,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Info,
   Download,
@@ -197,6 +198,8 @@ export const PrintExportStudio: React.FC<PrintExportStudioProps> = ({
   const [copiedShortcutKey, setCopiedShortcutKey] = useState<string | null>(
     null
   );
+  const [isShareSheetGuideOpen, setIsShareSheetGuideOpen] =
+    useState<boolean>(false);
   const [isExportingNotes, setIsExportingNotes] = useState<boolean>(false);
   const [isSharingChecklist, setIsSharingChecklist] = useState<boolean>(false);
 
@@ -343,6 +346,10 @@ export const PrintExportStudio: React.FC<PrintExportStudioProps> = ({
       },
     ];
   }, [t]);
+
+  const shareSheetPrefixUrl =
+    appleShortcutItems.find((i) => i.key === "quickSavePlace")?.url ||
+    "https://gotravel.app/share-target?url=";
 
   if (!isOpen) return null;
 
@@ -1439,6 +1446,90 @@ export const PrintExportStudio: React.FC<PrintExportStudioProps> = ({
                     );
                   })}
                 </div>
+
+                {/* Expandable iPhone Share Sheet Shortcut Setup */}
+                <button
+                  type="button"
+                  data-testid="toggle-share-sheet-guide"
+                  aria-expanded={isShareSheetGuideOpen}
+                  aria-controls="share-sheet-guide-panel"
+                  onClick={() => setIsShareSheetGuideOpen((prev) => !prev)}
+                  className="w-full h-10 px-3.5 rounded-xl bg-white dark:bg-white/[0.05] hover:bg-ns-blue/[0.06] dark:hover:bg-white/[0.09] border border-ns-blue/25 text-ns-blue text-xs font-black flex items-center justify-between gap-2 transition-all active:scale-[0.99] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <Share2 size={14} className="shrink-0" />
+                    <span className="truncate">{t("pwaShareSheetToggle")}</span>
+                  </span>
+                  <ChevronDown
+                    size={15}
+                    className={`shrink-0 transition-transform duration-200 ${
+                      isShareSheetGuideOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {isShareSheetGuideOpen && (
+                  <div
+                    id="share-sheet-guide-panel"
+                    data-testid="share-sheet-guide-panel"
+                    className="p-3.5 rounded-xl bg-white dark:bg-[#14171F] border border-black/[0.06] dark:border-white/[0.08] space-y-3 animate-in fade-in duration-200"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-ns-indigo/12 text-ns-indigo border border-ns-indigo/20 text-[11px] font-black whitespace-nowrap shrink-0">
+                        <Smartphone size={12} className="shrink-0" />
+                        <span>{t("pwaShareSheetBadge")}</span>
+                      </span>
+                    </div>
+
+                    <ol className="space-y-2.5">
+                      {[
+                        t("pwaShareSheetStep1"),
+                        t("pwaShareSheetStep2"),
+                        t("pwaShareSheetStep3"),
+                      ].map((stepText, idx) => (
+                        <li key={idx} className="flex items-start gap-2.5">
+                          <span className="w-5 h-5 rounded-full bg-ns-blue/12 text-ns-blue border border-ns-blue/20 text-[11px] font-mono font-black tabular-nums flex items-center justify-center leading-none shrink-0 mt-0.5">
+                            {idx + 1}
+                          </span>
+                          <span className="text-xs font-semibold text-[#1A1D23] dark:text-[#ECEFF4] leading-relaxed">
+                            {stepText}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+
+                    <div className="px-3 py-2 rounded-xl bg-[#F0F2F5]/90 dark:bg-[#1B1F2A] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2">
+                      <code
+                        data-testid="share-sheet-prefix-url"
+                        className="text-[11px] font-mono font-semibold text-[#1A1D23] dark:text-[#ECEFF4] truncate flex-1 min-w-0"
+                      >
+                        {shareSheetPrefixUrl}
+                      </code>
+                      <button
+                        type="button"
+                        data-testid="copy-share-sheet-prefix"
+                        onClick={() =>
+                          void handleCopyShortcutLink(
+                            "shareSheetPrefix",
+                            shareSheetPrefixUrl
+                          )
+                        }
+                        className="h-8 px-3 rounded-full bg-white dark:bg-white/[0.08] hover:bg-black/[0.05] dark:hover:bg-white/[0.14] border border-black/[0.08] dark:border-white/[0.12] text-[#1A1D23] dark:text-[#ECEFF4] text-[11px] font-black inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer"
+                      >
+                        {copiedShortcutKey === "shareSheetPrefix" ? (
+                          <Check size={12} className="text-ns-green shrink-0" />
+                        ) : (
+                          <Copy size={12} className="text-ns-blue shrink-0" />
+                        )}
+                        <span>
+                          {copiedShortcutKey === "shareSheetPrefix"
+                            ? t("copied")
+                            : t("pwaShareSheetCopyPrefix")}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

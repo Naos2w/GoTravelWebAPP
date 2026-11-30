@@ -92,9 +92,11 @@ export const parseGoogleMapsUrl = (url: string): ParsedPlaceInfo | null => {
     }
   }
 
-  // 3. Explicit coordinates in query string (e.g. ?q=25.0339,121.5644 or &ll=25.0339,121.5644)
+  // 3. Explicit coordinates in query string (e.g. ?q=25.0339,121.5644, ?q=35.65%2C139.74, or &ll=25.0339,121.5644)
   if (lat == null || lng == null) {
-    const queryCoordsMatch = url.match(/[?&](?:q|query|ll|loc)=(?:loc:)?(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)/);
+    const queryCoordsMatch = url.match(
+      /[?&](?:q|query|ll|loc)=(?:loc:)?(-?\d+(?:\.\d+)?)(?:%2C|%20|,|\s|\+)+(-?\d+(?:\.\d+)?)/i
+    );
     if (queryCoordsMatch) {
       const qLat = parseFloat(queryCoordsMatch[1]);
       const qLng = parseFloat(queryCoordsMatch[2]);
@@ -106,9 +108,11 @@ export const parseGoogleMapsUrl = (url: string): ParsedPlaceInfo | null => {
     }
   }
 
-  // 4. Coordinates in /place/<lat>,<lng> path
+  // 4. Coordinates in /place/<lat>,<lng> or /search/<lat>,<lng> path (expanded iOS dropped-pin URLs)
   if (lat == null || lng == null) {
-    const pathCoordsMatch = url.match(/\/place\/(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)/);
+    const pathCoordsMatch = url.match(
+      /\/(?:place|search)\/(-?\d+(?:\.\d+)?)(?:%2C|%20|,|\s|\+)+(-?\d+(?:\.\d+)?)/i
+    );
     if (pathCoordsMatch) {
       const pLat = parseFloat(pathCoordsMatch[1]);
       const pLng = parseFloat(pathCoordsMatch[2]);
@@ -166,4 +170,118 @@ export const resolveLocationInput = (input: string): ParsedPlaceInfo | null => {
 
   // Try Google Maps URL
   return parseGoogleMapsUrl(trimmed);
+};
+
+const SHORT_GOOGLE_MAPS_URL_REGEX =
+  /(?:^|[\s([{"'「『【《:：])((?:https?:\/\/)?(?:maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/(?:kgs|maps))\/[^\s"'<>)\]}」』】》]+)/i;
+
+const GENERIC_PLACE_NAMES = new Set([
+  "Google Maps 標記地點",
+  "Google Maps 位置",
+  "自訂座標地點",
+]);
+
+const EXPAND_TIMEOUT_MS = 6000;
+
+interface ShortUrlExtraction {
+  url: string;
+  prefix: string;
+}
+
+const extractShortUrlWithPrefix = (input: string): ShortUrlExtraction | null => {
+  if (!input || typeof input !== "string") return null;
+  const match = input.match(SHORT_GOOGLE_MAPS_URL_REGEX);
+  if (!match || !match[1] || match.index === undefined) return null;
+
+  const rawMatched = match[1].replace(/[.,!?;:'"」』】》)\]]+$/, "");
+  if (!rawMatched) return null;
+
+  const leadingOffset = match[0].indexOf(match[1]);
+  const urlStartIndex = match.index + leadingOffset;
+  const rawPrefix = input.slice(0, urlStartIndex).trim();
+  const prefix = rawPrefix.replace(/[\s\-:|：•·]+$/, "").trim();
+
+  const normalizedUrl = /^https?:\/\//i.test(rawMatched)
+    ? rawMatched
+    : `https://${rawMatched}`;
+
+  return { url: normalizedUrl, prefix };
+};
+
+/**
+ * Extracts a Google Maps short URL (maps.app.goo.gl, goo.gl/maps, g.co/kgs, g.co/maps)
+ * from raw input or share text, normalizing missing scheme to https://.
+ */
+export const extractShortGoogleMapsUrl = (input: string): string | null => {
+  return extractShortUrlWithPrefix(input)?.url ?? null;
+};
+
+/**
+ * Detects whether the input contains a Google Maps short URL,
+ * including inside share text such as "一蘭拉麵 https://maps.app.goo.gl/abc".
+ */
+export const isShortGoogleMapsUrl = (input: string): boolean => {
+  return extractShortGoogleMapsUrl(input) !== null;
+};
+
+/**
+ * Expands a Google Maps short URL via the backend `/api/expand-map-url` endpoint.
+ * Never throws; returns null on network/API failure or timeout.
+ */
+export const expandShortGoogleMapsUrl = async (rawUrl: string): Promise<string | null> => {
+  if (!rawUrl || !rawUrl.trim()) return null;
+
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), EXPAND_TIMEOUT_MS) : null;
+
+  try {
+    const response = await fetch(
+      `/api/expand-map-url?url=${encodeURIComponent(rawUrl.trim())}`,
+      controller ? { signal: controller.signal } : undefined
+    );
+    if (!response.ok) return null;
+
+    const data = (await response.json()) as { expandedUrl?: unknown };
+    return typeof data?.expandedUrl === "string" && data.expandedUrl.trim()
+      ? data.expandedUrl.trim()
+      : null;
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+};
+
+/**
+ * Asynchronous universal location resolver:
+ * 1. Tries synchronous raw coordinates / full Google Maps URL parsing first.
+ * 2. If input contains a short Google Maps URL, expands it via `/api/expand-map-url`
+ *    and parses the resulting URL, preserving any non-URL text prefix as fallback placeName
+ *    when the expanded URL only yields a generic label.
+ */
+export const resolveLocationInputAsync = async (
+  input: string
+): Promise<(ParsedPlaceInfo & { expandedUrl?: string }) | null> => {
+  if (!input) return null;
+  const syncResult = resolveLocationInput(input);
+  if (syncResult) return syncResult;
+
+  const extracted = extractShortUrlWithPrefix(input);
+  if (!extracted) return null;
+
+  const expandedUrl = await expandShortGoogleMapsUrl(extracted.url);
+  if (!expandedUrl) return null;
+
+  const parsed = parseGoogleMapsUrl(expandedUrl);
+  if (!parsed) return null;
+
+  const hasGenericName = !parsed.placeName || GENERIC_PLACE_NAMES.has(parsed.placeName);
+  const placeName =
+    hasGenericName && extracted.prefix ? extracted.prefix : parsed.placeName;
+
+  return {
+    ...parsed,
+    placeName,
+    expandedUrl,
+  };
 };
