@@ -6,27 +6,32 @@ import {
   ChevronUp,
   ChevronDown,
   Plane,
-  MapPin,
+  Flag,
   Compass,
   Route,
+  BookMarked,
 } from "lucide-react";
 import { Language, Trip } from "../../types";
 import { useTranslation } from "../../shared/contexts/LocalizationContext";
 import { InfoTip } from "../../shared/components/InfoTip";
+import { CountryFlag } from "../../shared/components/CountryFlag";
 import {
   aggregateTravelFootprint,
   projectOrthographic,
   sampleGreatCircleArc3D,
   GlobePin,
   TravelFootprintData,
+  VisitedCountry,
 } from "./services/travelFootprintService";
 import { WORLD_LAND_POLYGONS } from "./services/worldLandData";
+import { PassportModal } from "./PassportModal";
 
 export interface TravelGlobeCardProps {
   trips: Trip[];
   language: Language;
   onHighlightTripIds?: (tripIds: string[] | null, label?: string) => void;
   activeHighlightLabel?: string | null;
+  onSelectTrip?: (tripId: string) => void;
 }
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -467,7 +472,7 @@ function drawGlobeScene({
     ctx.stroke();
   }
 
-  // 6. Interactive airport & place pins
+  // 6. Interactive airport pins (prominent with IATA labels) & subtle tiny place dots (no noisy place labels)
   const visiblePins: ProjectedPinScreen[] = [];
   for (let i = 0; i < footprint.pins.length; i++) {
     const pin = footprint.pins[i];
@@ -477,17 +482,36 @@ function drawGlobeScene({
     }
   }
 
-  // Painter's algorithm: draw closer pins on top
-  visiblePins.sort((a, b) => a.z - b.z);
+  // Painter's algorithm: draw subtle place dots first, then closer airport pins on top
+  visiblePins.sort((a, b) => {
+    if (a.pin.kind !== b.pin.kind) {
+      return a.pin.kind === "place" ? -1 : 1;
+    }
+    return a.z - b.z;
+  });
 
   const drawnLabelRects: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
 
   for (let i = 0; i < visiblePins.length; i++) {
     const { pin, x, y } = visiblePins[i];
-    const isSelected = pin.id === selectedPinId;
     const isAirport = pin.kind === "airport";
-    const fill = isAirport ? palette.airportFill : palette.placeFill;
-    const dotRadius = isSelected ? 5.2 : isAirport ? 4.1 : 3.4;
+
+    if (!isAirport) {
+      // Subtle tiny dot for itinerary places without noisy text labels
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      ctx.arc(x, y, 2.0, 0, TWO_PI);
+      ctx.fillStyle = palette.placeFill;
+      ctx.fill();
+      ctx.restore();
+      continue;
+    }
+
+    const isSelected = pin.id === selectedPinId;
+    const isTripHighlighted =
+      !selectedTripIds || pin.tripIds.some((id) => selectedTripIds.has(id));
+    const dotRadius = isSelected ? 5.2 : 4.2;
 
     if (isSelected) {
       // Calm static focus ring (no animate-ping / no neon glow)
@@ -500,26 +524,24 @@ function drawGlobeScene({
       ctx.stroke();
     }
 
+    ctx.save();
+    ctx.globalAlpha = isTripHighlighted ? 1 : 0.45;
     ctx.beginPath();
     ctx.arc(x, y, dotRadius, 0, TWO_PI);
-    ctx.fillStyle = fill;
+    ctx.fillStyle = palette.airportFill;
     ctx.fill();
     ctx.strokeStyle = palette.pinBorder;
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // Draw crisp monospace IATA / selected pin label without overlapping neighbors
-    const badgeText = isSelected
-      ? pin.code || pin.label
-      : isAirport && pin.code
-        ? pin.code
-        : null;
+    // Draw crisp monospace IATA airport badge without overlapping neighbors
+    const badgeText = pin.code || null;
 
     if (badgeText) {
       ctx.font =
         '700 10px "JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
       const clipped =
-        badgeText.length > 10 ? `${badgeText.slice(0, 9)}…` : badgeText;
+        badgeText.length > 6 ? `${badgeText.slice(0, 5)}…` : badgeText;
       const metrics = ctx.measureText(clipped);
       const padX = 5;
       const boxW = metrics.width + padX * 2;
@@ -577,6 +599,7 @@ function drawGlobeScene({
         ctx.fillText(clipped, boxX + padX, boxY + boxH / 2 + 0.5);
       }
     }
+    ctx.restore();
   }
 
   return visiblePins;
@@ -590,11 +613,16 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
   language,
   onHighlightTripIds,
   activeHighlightLabel,
+  onSelectTrip,
 }) => {
   const { t } = useTranslation();
   const [selectedYear, setSelectedYear] = useState<number | "all">("all");
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
+  const [selectedCountryCode, setSelectedCountryCode] = useState<string | null>(
+    null
+  );
+  const [isPassportOpen, setIsPassportOpen] = useState(false);
   const [isDark, setIsDark] = useState<boolean>(readIsDarkTheme);
   const [prefersReducedMotion, setPrefersReducedMotion] =
     useState<boolean>(readReducedMotion);
@@ -620,30 +648,49 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
     }
   }, [selectedYear, footprint.stats.availableYears]);
 
-  // Clear local pin selection if parent dismissed the highlight filter pill
+  // Clear local selection if parent dismissed the highlight filter pill
   useEffect(() => {
     if (activeHighlightLabel === null) {
       setSelectedPinId(null);
+      setSelectedCountryCode(null);
     }
   }, [activeHighlightLabel]);
 
+  const airportPins = useMemo(
+    () => footprint.pins.filter((p) => p.kind === "airport"),
+    [footprint.pins]
+  );
+
   const selectedPin = useMemo(
-    () => footprint.pins.find((p) => p.id === selectedPinId) ?? null,
-    [footprint.pins, selectedPinId]
+    () => airportPins.find((p) => p.id === selectedPinId) ?? null,
+    [airportPins, selectedPinId]
   );
 
-  const selectedTripIds = useMemo(
-    () => (selectedPin ? new Set(selectedPin.tripIds) : null),
-    [selectedPin]
+  const selectedCountry = useMemo(
+    () =>
+      (footprint.countries ?? []).find((c) => c.code === selectedCountryCode) ??
+      null,
+    [footprint.countries, selectedCountryCode]
   );
 
-  // Initial camera angle centered on top visited pin (or East Asia default)
+  const selectedTripIds = useMemo(() => {
+    if (selectedCountry) return new Set(selectedCountry.tripIds);
+    if (selectedPin) return new Set(selectedPin.tripIds);
+    return null;
+  }, [selectedCountry, selectedPin]);
+
+  const hasActiveFocus = selectedPinId !== null || selectedCountryCode !== null;
+
+  // Initial camera angle centered on top visited airport (or East Asia default)
   const initialFocus = useMemo(() => {
+    if (airportPins.length > 0) {
+      return targetAnglesForCoords(airportPins[0].lat, airportPins[0].lng);
+    }
     if (footprint.pins.length > 0) {
       return targetAnglesForCoords(footprint.pins[0].lat, footprint.pins[0].lng);
     }
     return targetAnglesForCoords(25.08, 121.23);
-  }, [footprint.pins]);
+  }, [airportPins, footprint.pins]);
 
   // Mutable animation & pointer interaction state (avoids React re-renders per frame)
   const animRef = useRef({
@@ -669,6 +716,7 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
     footprint,
     selectedPinId,
     selectedTripIds,
+    hasActiveFocus,
     isDark,
     prefersReducedMotion,
   });
@@ -676,6 +724,7 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
     footprint,
     selectedPinId,
     selectedTripIds,
+    hasActiveFocus,
     isDark,
     prefersReducedMotion,
   };
@@ -775,6 +824,7 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
         footprint: curFootprint,
         selectedPinId: curSelectedPinId,
         selectedTripIds: curSelectedTripIds,
+        hasActiveFocus: curHasActiveFocus,
         isDark: curIsDark,
         prefersReducedMotion: reducedMotion,
       } = latestRef.current;
@@ -807,7 +857,7 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
           state.pitch = clampPitch(state.pitch + state.vy);
           state.vx *= INERTIA_DAMPING;
           state.vy *= INERTIA_DAMPING;
-        } else if (!reducedMotion && !curSelectedPinId) {
+        } else if (!reducedMotion && !curHasActiveFocus) {
           state.vx = 0;
           state.vy = 0;
           state.yaw = normalizeAngle(state.yaw + AUTO_ROTATE_SPEED);
@@ -854,10 +904,12 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
     (pin: GlobePin) => {
       if (selectedPinId === pin.id) {
         setSelectedPinId(null);
+        setSelectedCountryCode(null);
         onHighlightTripIds?.(null);
         return;
       }
 
+      setSelectedCountryCode(null);
       setSelectedPinId(pin.id);
       const target = targetAnglesForCoords(pin.lat, pin.lng);
       animRef.current.vx = 0;
@@ -867,6 +919,29 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
       onHighlightTripIds?.(pin.tripIds, pin.code || pin.label);
     },
     [selectedPinId, onHighlightTripIds]
+  );
+
+  const focusAndToggleCountry = useCallback(
+    (country: VisitedCountry) => {
+      if (selectedCountryCode === country.code) {
+        setSelectedCountryCode(null);
+        setSelectedPinId(null);
+        onHighlightTripIds?.(null);
+        return;
+      }
+
+      setSelectedPinId(null);
+      setSelectedCountryCode(country.code);
+      const target = targetAnglesForCoords(country.lat, country.lng);
+      animRef.current.vx = 0;
+      animRef.current.vy = 0;
+      animRef.current.targetYaw = target.yaw;
+      animRef.current.targetPitch = target.pitch;
+      const countryLabel =
+        language === "zh" ? country.nameZh : country.nameEn;
+      onHighlightTripIds?.(country.tripIds, countryLabel);
+    },
+    [selectedCountryCode, language, onHighlightTripIds]
   );
 
   const handlePointerDown = useCallback(
@@ -937,6 +1012,7 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
 
         for (let i = 0; i < state.projectedPins.length; i++) {
           const item = state.projectedPins[i];
+          if (item.pin.kind !== "airport") continue;
           const dist = Math.hypot(item.x - clickX, item.y - clickY);
           if (dist <= bestDist) {
             bestDist = dist;
@@ -955,12 +1031,13 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
   const handleYearChange = useCallback(
     (year: number | "all") => {
       setSelectedYear(year);
-      if (selectedPinId !== null) {
+      if (selectedPinId !== null || selectedCountryCode !== null) {
         setSelectedPinId(null);
+        setSelectedCountryCode(null);
         onHighlightTripIds?.(null);
       }
     },
-    [selectedPinId, onHighlightTripIds]
+    [selectedPinId, selectedCountryCode, onHighlightTripIds]
   );
 
   const handleExportPng = useCallback(() => {
@@ -1039,10 +1116,10 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
         value: `${footprint.stats.totalDistanceKm.toLocaleString()} km`,
       },
       {
-        label: t("globeStatPlaces"),
-        value: String(
-          footprint.stats.totalAirports + footprint.stats.totalPlaces
-        ),
+        label: t("globeStatCountriesAirports"),
+        value: t("globeCountriesAirportsValue")
+          .replace("{countries}", String(footprint.stats.totalCountries ?? 0))
+          .replace("{airports}", String(footprint.stats.totalAirports)),
       },
     ];
 
@@ -1085,10 +1162,18 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
     return laps < 1 ? laps.toFixed(2) : laps.toFixed(1);
   }, [footprint.stats.earthLaps]);
 
-  const totalSpotsCount =
-    footprint.stats.totalAirports + footprint.stats.totalPlaces;
+  const visitedCountries = useMemo(
+    () => footprint.countries ?? [],
+    [footprint.countries]
+  );
 
-  const topPins = useMemo(() => footprint.pins.slice(0, 12), [footprint.pins]);
+  const countriesAirportsSummary = useMemo(
+    () =>
+      t("globeCountriesAirportsValue")
+        .replace("{countries}", String(footprint.stats.totalCountries ?? 0))
+        .replace("{airports}", String(footprint.stats.totalAirports)),
+    [t, footprint.stats.totalCountries, footprint.stats.totalAirports]
+  );
 
   return (
     <section
@@ -1151,6 +1236,19 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
             </div>
           )}
 
+          {/* Digital Passport Modal Trigger */}
+          <button
+            type="button"
+            data-testid="globe-passport-btn"
+            onClick={() => setIsPassportOpen(true)}
+            aria-label={t("globePassportBtn")}
+            title={t("globePassportBtn")}
+            className="h-9 w-9 sm:w-auto sm:px-3.5 rounded-2xl bg-ns-blue/12 hover:bg-ns-blue/20 border border-ns-blue/25 text-ns-blue text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer"
+          >
+            <BookMarked size={14} className="shrink-0" />
+            <span className="hidden sm:inline">{t("globePassportBtn")}</span>
+          </button>
+
           {/* Export High-DPI PNG Button */}
           <button
             type="button"
@@ -1211,7 +1309,7 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
             </div>
           </div>
 
-          {/* Right: Passport Stats & Quick Pin Chips */}
+          {/* Right: Passport Stats & Quick Focus Chips (Countries + Airports ONLY) */}
           <div className="lg:col-span-7 flex flex-col gap-4 min-w-0">
             {/* 4 Crisp Passport Stat Tiles */}
             <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
@@ -1271,94 +1369,149 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
                 </div>
               </div>
 
-              {/* Visited Airports + Places */}
+              {/* Visited Countries / Airports */}
               <div
-                data-testid="globe-stat-places"
+                data-testid="globe-stat-countries"
                 className="ios27-subcard rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2"
               >
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#68707D] dark:text-[#8B93A1]">
                   <span className="w-6 h-6 rounded-lg bg-ns-green/12 text-ns-green flex items-center justify-center shrink-0">
-                    <MapPin size={13} />
+                    <Flag size={13} />
                   </span>
-                  <span className="truncate">{t("globeStatPlaces")}</span>
+                  <span className="truncate">
+                    {t("globeStatCountriesAirports")}
+                  </span>
                 </div>
-                <div className="text-2xl sm:text-3xl font-mono font-extrabold tracking-tight text-[#1A1D23] dark:text-[#ECEFF4] tabular-nums">
-                  {totalSpotsCount}
+                <div className="text-base sm:text-lg font-extrabold tracking-tight text-[#1A1D23] dark:text-[#ECEFF4] tabular-nums leading-snug">
+                  {countriesAirportsSummary}
                 </div>
               </div>
             </div>
 
-            {/* Quick Visited Airport / City Chips */}
-            {topPins.length > 0 ? (
-              <div className="flex flex-col gap-2 min-w-0">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#68707D] dark:text-[#8B93A1]">
-                    {t("globeQuickPinsTitle")}
-                  </span>
-                  <span className="text-[11px] font-mono font-semibold text-[#68707D] dark:text-[#8B93A1] tabular-nums">
-                    {footprint.pins.length}
-                  </span>
-                </div>
-                <div
-                  data-testid="globe-pin-chips"
-                  className="flex flex-nowrap sm:flex-wrap overflow-x-auto no-scrollbar gap-1.5 pb-0.5"
-                >
-                  {topPins.map((pin) => {
-                    const isSelected = pin.id === selectedPinId;
-                    const isAirport = pin.kind === "airport";
-                    const chipLabel = pin.code
-                      ? `${pin.code}`
-                      : pin.label;
+            {/* Quick-Focus Chips: Country Flags + Airport IATA Codes ONLY */}
+            {visitedCountries.length > 0 || airportPins.length > 0 ? (
+              <div className="flex flex-col gap-3 min-w-0">
+                {/* Group 1: Visited Countries (SVG Flags) */}
+                {visitedCountries.length > 0 && (
+                  <div className="flex flex-col gap-1.5 min-w-0">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#68707D] dark:text-[#8B93A1]">
+                        {t("globeCountriesTitle")}
+                      </span>
+                      <span className="text-[11px] font-mono font-semibold text-[#68707D] dark:text-[#8B93A1] tabular-nums">
+                        {visitedCountries.length}
+                      </span>
+                    </div>
+                    <div
+                      data-testid="globe-country-chips"
+                      className="flex flex-nowrap sm:flex-wrap overflow-x-auto no-scrollbar gap-1.5 pb-0.5"
+                    >
+                      {visitedCountries.map((country) => {
+                        const isSelected = selectedCountryCode === country.code;
+                        const label =
+                          language === "zh" ? country.nameZh : country.nameEn;
 
-                    return (
-                      <button
-                        key={pin.id}
-                        type="button"
-                        data-testid={`globe-pin-chip-${pin.id}`}
-                        onClick={() => focusAndTogglePin(pin)}
-                        aria-pressed={isSelected}
-                        title={pin.label}
-                        className={`h-8 px-3 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer border ${
-                          isSelected
-                            ? isAirport
-                              ? "bg-ns-blue text-white border-ns-blue"
-                              : "bg-ns-green text-white border-ns-green"
-                            : "bg-white/80 dark:bg-white/[0.06] hover:bg-[#F0F2F5] dark:hover:bg-white/[0.12] text-[#1A1D23] dark:text-[#ECEFF4] border-black/[0.07] dark:border-white/[0.10]"
-                        }`}
-                      >
-                        {isAirport ? (
-                          <Plane
-                            size={12}
-                            className={
-                              isSelected ? "text-white shrink-0" : "text-ns-blue shrink-0"
+                        return (
+                          <button
+                            key={country.code}
+                            type="button"
+                            data-testid={`globe-country-chip-${country.code}`}
+                            onClick={() => focusAndToggleCountry(country)}
+                            aria-pressed={isSelected}
+                            title={
+                              country.airportCodes.length > 0
+                                ? `${label} (${country.airportCodes.join(", ")})`
+                                : label
                             }
-                          />
-                        ) : (
-                          <MapPin
-                            size={12}
-                            className={
-                              isSelected ? "text-white shrink-0" : "text-ns-green shrink-0"
-                            }
-                          />
-                        )}
-                        <span className={isAirport ? "font-mono" : ""}>
-                          {chipLabel}
-                        </span>
-                        {pin.visitCount > 1 && (
-                          <span
-                            className={`text-[10px] font-mono tabular-nums px-1.5 py-0.2 rounded-full ${
+                            className={`h-8 px-3 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer border ${
                               isSelected
-                                ? "bg-white/20 text-white"
-                                : "bg-black/[0.05] dark:bg-white/[0.10] text-[#68707D] dark:text-[#8B93A1]"
+                                ? "bg-ns-green text-white border-ns-green"
+                                : "bg-white/80 dark:bg-white/[0.06] hover:bg-[#F0F2F5] dark:hover:bg-white/[0.12] text-[#1A1D23] dark:text-[#ECEFF4] border-black/[0.07] dark:border-white/[0.10]"
                             }`}
                           >
-                            {pin.visitCount}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+                            <CountryFlag
+                              code={country.code}
+                              size="sm"
+                              className="shrink-0"
+                            />
+                            <span>{label}</span>
+                            {country.visitCount > 1 && (
+                              <span
+                                className={`text-[10px] font-mono tabular-nums px-1.5 py-0.2 rounded-full ${
+                                  isSelected
+                                    ? "bg-white/20 text-white"
+                                    : "bg-black/[0.05] dark:bg-white/[0.10] text-[#68707D] dark:text-[#8B93A1]"
+                                }`}
+                              >
+                                {country.visitCount}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Group 2: Visited Airports (IATA Codes) */}
+                {airportPins.length > 0 && (
+                  <div className="flex flex-col gap-1.5 min-w-0">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#68707D] dark:text-[#8B93A1]">
+                        {t("globeAirportsTitle")}
+                      </span>
+                      <span className="text-[11px] font-mono font-semibold text-[#68707D] dark:text-[#8B93A1] tabular-nums">
+                        {airportPins.length}
+                      </span>
+                    </div>
+                    <div
+                      data-testid="globe-pin-chips"
+                      className="flex flex-nowrap sm:flex-wrap overflow-x-auto no-scrollbar gap-1.5 pb-0.5"
+                    >
+                      {airportPins.map((pin) => {
+                        const isSelected = pin.id === selectedPinId;
+                        const chipLabel = pin.code || pin.label;
+
+                        return (
+                          <button
+                            key={pin.id}
+                            type="button"
+                            data-testid={`globe-pin-chip-${pin.id}`}
+                            onClick={() => focusAndTogglePin(pin)}
+                            aria-pressed={isSelected}
+                            title={pin.label}
+                            className={`h-8 px-3 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer border ${
+                              isSelected
+                                ? "bg-ns-blue text-white border-ns-blue"
+                                : "bg-white/80 dark:bg-white/[0.06] hover:bg-[#F0F2F5] dark:hover:bg-white/[0.12] text-[#1A1D23] dark:text-[#ECEFF4] border-black/[0.07] dark:border-white/[0.10]"
+                            }`}
+                          >
+                            <Plane
+                              size={12}
+                              className={
+                                isSelected
+                                  ? "text-white shrink-0"
+                                  : "text-ns-blue shrink-0"
+                              }
+                            />
+                            <span className="font-mono">{chipLabel}</span>
+                            {pin.visitCount > 1 && (
+                              <span
+                                className={`text-[10px] font-mono tabular-nums px-1.5 py-0.2 rounded-full ${
+                                  isSelected
+                                    ? "bg-white/20 text-white"
+                                    : "bg-black/[0.05] dark:bg-white/[0.10] text-[#68707D] dark:text-[#8B93A1]"
+                                }`}
+                              >
+                                {pin.visitCount}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="ios27-subcard rounded-2xl px-4 py-3 text-xs font-semibold text-[#68707D] dark:text-[#8B93A1]">
@@ -1368,6 +1521,15 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
           </div>
         </div>
       )}
+
+      {/* Digital Passport Modal */}
+      <PassportModal
+        isOpen={isPassportOpen}
+        onClose={() => setIsPassportOpen(false)}
+        trips={trips}
+        language={language}
+        onSelectTrip={onSelectTrip}
+      />
     </section>
   );
 };

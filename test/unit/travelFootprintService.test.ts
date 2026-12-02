@@ -82,6 +82,7 @@ describe("travelFootprintService", () => {
       const result = aggregateTravelFootprint([]);
       expect(result.pins).toEqual([]);
       expect(result.arcs).toEqual([]);
+      expect(result.countries).toEqual([]);
       expect(result.stats).toEqual({
         totalTrips: 0,
         totalFlights: 0,
@@ -89,6 +90,7 @@ describe("travelFootprintService", () => {
         earthLaps: 0,
         totalAirports: 0,
         totalPlaces: 0,
+        totalCountries: 0,
         availableYears: [],
       });
     });
@@ -348,6 +350,97 @@ describe("travelFootprintService", () => {
 
       expect(osakaPin).toBeDefined();
       expect(osakaPin!.visitCount).toBe(1);
+    });
+
+    it("derives deduplicated countries from flight airports and falls back to destination for flightless trips", () => {
+      const jpTrip = makeTrip({
+        id: "t-jp",
+        name: "Tokyo & Osaka",
+        destination: "東京",
+        startDate: "2025-04-01",
+        endDate: "2025-04-06",
+        flights: [
+          {
+            id: "f-jp",
+            user_id: "u1",
+            traveler_name: "Alice",
+            outbound: makeSegment("TPE", "NRT"),
+            inbound: makeSegment("KIX", "TPE"),
+            price: 16000,
+            currency: Currency.TWD,
+            cabinClass: "Economy",
+            baggage: {
+              carryOn: { count: 1, weight: "7kg" },
+              checked: { count: 1, weight: "23kg" },
+            },
+          },
+        ],
+      });
+
+      const chLayoverTrip = makeTrip({
+        id: "t-ch",
+        name: "Geneva Ski",
+        destination: "Geneva",
+        startDate: "2024-12-10",
+        endDate: "2024-12-20",
+        flights: [
+          {
+            id: "f-ch",
+            user_id: "u1",
+            traveler_name: "Alice",
+            outbound: makeSegment("TPE", "GVA", [
+              makeSegment("TPE", "DXB"),
+              makeSegment("DXB", "GVA"),
+            ]),
+            price: 42000,
+            currency: Currency.TWD,
+            cabinClass: "Economy",
+            baggage: {
+              carryOn: { count: 1, weight: "7kg" },
+              checked: { count: 2, weight: "23kg" },
+            },
+          },
+        ],
+      });
+
+      const krRoadTrip = makeTrip({
+        id: "t-kr",
+        name: "Seoul Weekend",
+        destination: "韓國首爾",
+        startDate: "2025-09-01",
+        endDate: "2025-09-04",
+        flights: [],
+      });
+
+      const result = aggregateTravelFootprint([jpTrip, chLayoverTrip, krRoadTrip]);
+
+      // TW (3), JP (2), AE (2), CH (1), KR (1)
+      expect(result.stats.totalCountries).toBe(5);
+      expect(result.countries.map((c) => c.code)).toEqual(["TW", "AE", "JP", "CH", "KR"]);
+
+      const jp = result.countries.find((c) => c.code === "JP")!;
+      expect(jp).toMatchObject({
+        code: "JP",
+        nameZh: "日本",
+        nameEn: "Japan",
+        airportCodes: ["NRT", "KIX"],
+        tripIds: ["t-jp"],
+        visitCount: 2,
+      });
+
+      const kr = result.countries.find((c) => c.code === "KR")!;
+      expect(kr).toMatchObject({
+        code: "KR",
+        nameZh: "韓國",
+        nameEn: "South Korea",
+        airportCodes: [],
+        tripIds: ["t-kr"],
+        visitCount: 1,
+      });
+
+      const only2024 = aggregateTravelFootprint([jpTrip, chLayoverTrip, krRoadTrip], 2024);
+      expect(only2024.stats.totalCountries).toBe(3);
+      expect(only2024.countries.map((c) => c.code).sort()).toEqual(["AE", "CH", "TW"]);
     });
   });
 

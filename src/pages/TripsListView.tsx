@@ -382,6 +382,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
               language={language}
               onHighlightTripIds={handleGlobeHighlight}
               activeHighlightLabel={globeHighlight?.label ?? null}
+              onSelectTrip={onSelectTrip}
             />
           </Suspense>
         </div>

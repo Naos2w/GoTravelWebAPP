@@ -1,5 +1,10 @@
 import { FlightSegment, Trip } from "../../../types";
-import { getAirportCoords } from "../../flights/services/airportCoordsService";
+import {
+  COUNTRY_META,
+  getAirportCoords,
+  getAirportCountry,
+  inferCountryFromDestination,
+} from "../../flights/services/airportCoordsService";
 
 export interface GlobePin {
   id: string;
@@ -8,6 +13,18 @@ export interface GlobePin {
   lat: number;
   lng: number;
   kind: "airport" | "place";
+  tripIds: string[];
+  tripNames: string[];
+  visitCount: number;
+}
+
+export interface VisitedCountry {
+  code: string;
+  nameZh: string;
+  nameEn: string;
+  lat: number;
+  lng: number;
+  airportCodes: string[];
   tripIds: string[];
   tripNames: string[];
   visitCount: number;
@@ -34,12 +51,14 @@ export interface TravelFootprintStats {
   earthLaps: number;
   totalAirports: number;
   totalPlaces: number;
+  totalCountries: number;
   availableYears: number[];
 }
 
 export interface TravelFootprintData {
   pins: GlobePin[];
   arcs: GlobeFlightArc[];
+  countries: VisitedCountry[];
   stats: TravelFootprintStats;
 }
 
@@ -315,6 +334,7 @@ export function aggregateTravelFootprint(
 
   const airportMap = new Map<string, GlobePin>();
   const arcMap = new Map<string, GlobeFlightArc>();
+  const countryMap = new Map<string, VisitedCountry>();
   const placeClusters: GlobePin[] = [];
 
   let totalFlights = 0;
@@ -346,11 +366,43 @@ export function aggregateTravelFootprint(
     });
   };
 
+  const touchCountry = (
+    countryCode: string,
+    airportCode: string | undefined,
+    fallbackCoords: { lat: number; lng: number } | undefined,
+    tripId: string,
+    tripName: string
+  ) => {
+    const existing = countryMap.get(countryCode);
+    if (existing) {
+      existing.visitCount += 1;
+      if (airportCode && !existing.airportCodes.includes(airportCode)) {
+        existing.airportCodes.push(airportCode);
+      }
+      appendTripRef(existing.tripIds, existing.tripNames, tripId, tripName);
+      return;
+    }
+
+    const meta = COUNTRY_META[countryCode];
+    countryMap.set(countryCode, {
+      code: countryCode,
+      nameZh: meta?.nameZh ?? countryCode,
+      nameEn: meta?.nameEn ?? countryCode,
+      lat: meta?.lat ?? fallbackCoords?.lat ?? 0,
+      lng: meta?.lng ?? fallbackCoords?.lng ?? 0,
+      airportCodes: airportCode ? [airportCode] : [],
+      tripIds: [tripId],
+      tripNames: [tripName],
+      visitCount: 1,
+    });
+  };
+
   for (const trip of filteredTrips) {
     const tripId = trip.id;
     const tripName = (trip.name || trip.destination || trip.id || "Trip").trim();
+    const tripFlights = trip.flights ?? [];
 
-    for (const flight of trip.flights ?? []) {
+    for (const flight of tripFlights) {
       const legs = [
         ...expandFlightSegments(flight.outbound),
         ...expandFlightSegments(flight.inbound),
@@ -361,12 +413,20 @@ export function aggregateTravelFootprint(
         const toCode = (leg.arrivalAirport || "").trim().toUpperCase();
         const fromCoords = getAirportCoords(fromCode);
         const toCoords = getAirportCoords(toCode);
+        const fromCountry = getAirportCountry(fromCode);
+        const toCountry = getAirportCountry(toCode);
 
         if (fromCoords) {
           touchAirport(fromCode, fromCoords.lat, fromCoords.lng, tripId, tripName);
         }
         if (toCoords) {
           touchAirport(toCode, toCoords.lat, toCoords.lng, tripId, tripName);
+        }
+        if (fromCountry) {
+          touchCountry(fromCountry, fromCode, fromCoords, tripId, tripName);
+        }
+        if (toCountry) {
+          touchCountry(toCountry, toCode, toCoords, tripId, tripName);
         }
 
         if (!fromCoords || !toCoords || fromCode === toCode) {
@@ -405,6 +465,13 @@ export function aggregateTravelFootprint(
             tripNames: [tripName],
           });
         }
+      }
+    }
+
+    if (tripFlights.length === 0) {
+      const fallbackCountry = inferCountryFromDestination(trip.destination);
+      if (fallbackCountry) {
+        touchCountry(fallbackCountry, undefined, undefined, tripId, tripName);
       }
     }
 
@@ -485,12 +552,18 @@ export function aggregateTravelFootprint(
     return b.distanceKm - a.distanceKm;
   });
 
+  const countries = Array.from(countryMap.values()).sort((a, b) => {
+    if (b.visitCount !== a.visitCount) return b.visitCount - a.visitCount;
+    return a.code.localeCompare(b.code);
+  });
+
   const totalDistanceKm = Math.round(rawTotalDistanceKm);
   const earthLaps = totalDistanceKm / EARTH_CIRCUMFERENCE_KM;
 
   return {
     pins,
     arcs,
+    countries,
     stats: {
       totalTrips: filteredTrips.length,
       totalFlights,
@@ -498,6 +571,7 @@ export function aggregateTravelFootprint(
       earthLaps,
       totalAirports: airportPins.length,
       totalPlaces: placePins.length,
+      totalCountries: countries.length,
       availableYears,
     },
   };

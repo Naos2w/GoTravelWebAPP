@@ -114,7 +114,7 @@ const sampleTrips: Trip[] = [
 ];
 
 describe("TravelGlobeCard & TripsListView Integration Smoke Tests", () => {
-  it("renders passport stats (tabular-nums) and airport/place chips without crashing in jsdom", () => {
+  it("renders passport stats, country flag chips, and airport chips ONLY (no noisy place-name chips)", () => {
     render(
       <LocalizationProvider>
         <TravelGlobeCard trips={sampleTrips} language="zh" />
@@ -127,24 +127,80 @@ describe("TravelGlobeCard & TripsListView Integration Smoke Tests", () => {
     const tripsTile = screen.getByTestId("globe-stat-trips");
     const flightsTile = screen.getByTestId("globe-stat-flights");
     const distanceTile = screen.getByTestId("globe-stat-distance");
-    const placesTile = screen.getByTestId("globe-stat-places");
+    const countriesTile = screen.getByTestId("globe-stat-countries");
 
     expect(tripsTile).toHaveTextContent("2");
     expect(flightsTile).toHaveTextContent("3");
     expect(distanceTile).toHaveTextContent("km");
-    expect(placesTile).toHaveTextContent("5");
+    expect(countriesTile).toHaveTextContent("3 國 · 3 機場");
 
     // Verify tabular-nums numeric discipline on stat values
     expect(tripsTile.querySelector(".tabular-nums")).not.toBeNull();
     expect(distanceTile.querySelector(".tabular-nums")).not.toBeNull();
+    expect(countriesTile.querySelector(".tabular-nums")).not.toBeNull();
 
-    // Verify airport and place chips are rendered
+    // Verify Country Flag chips (inline SVG) are rendered
+    const twChip = screen.getByTestId("globe-country-chip-TW");
+    const jpChip = screen.getByTestId("globe-country-chip-JP");
+    const krChip = screen.getByTestId("globe-country-chip-KR");
+    expect(twChip).toHaveTextContent("台灣");
+    expect(jpChip).toHaveTextContent("日本");
+    expect(krChip).toHaveTextContent("韓國");
+    expect(jpChip.querySelector("svg")).not.toBeNull();
+
+    // Verify Airport IATA chips are rendered
     expect(screen.getByTestId("globe-pin-chip-airport-TPE")).toBeInTheDocument();
     expect(screen.getByTestId("globe-pin-chip-airport-NRT")).toBeInTheDocument();
     expect(screen.getByTestId("globe-pin-chip-airport-ICN")).toBeInTheDocument();
+
+    // Verify noisy itinerary place-name chips are completely absent
+    expect(screen.queryByText("Senso-ji Temple")).not.toBeInTheDocument();
+    expect(screen.queryByText("Gyeongbokgung Palace")).not.toBeInTheDocument();
   });
 
-  it("updates displayed stats when clicking a year filter pill", () => {
+  it("highlights matching trips when clicking a country flag chip and opens PassportModal via button", () => {
+    const onHighlightTripIds = vi.fn();
+    const onSelectTrip = vi.fn();
+
+    render(
+      <LocalizationProvider>
+        <TravelGlobeCard
+          trips={sampleTrips}
+          language="zh"
+          onHighlightTripIds={onHighlightTripIds}
+          onSelectTrip={onSelectTrip}
+        />
+      </LocalizationProvider>
+    );
+
+    const jpChip = screen.getByTestId("globe-country-chip-JP");
+    fireEvent.click(jpChip);
+    expect(onHighlightTripIds).toHaveBeenCalledWith(
+      ["trip-tokyo-2026"],
+      "日本"
+    );
+
+    // Toggling the same country chip clears highlight
+    fireEvent.click(jpChip);
+    expect(onHighlightTripIds).toHaveBeenLastCalledWith(null);
+
+    // Clicking the Passport button opens PassportModal in document.body
+    expect(screen.queryByTestId("passport-modal")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("globe-passport-btn"));
+
+    const modal = screen.getByTestId("passport-modal");
+    expect(modal).toBeInTheDocument();
+    expect(modal.parentElement).toBe(document.body);
+
+    // Clicking a stamp navigates to its trip and closes modal
+    const firstStamp = modal.querySelector("[data-stamped]") as HTMLElement;
+    expect(firstStamp).not.toBeNull();
+    fireEvent.click(firstStamp);
+    expect(onSelectTrip).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("passport-modal")).not.toBeInTheDocument();
+  });
+
+  it("updates displayed stats and chips when clicking a year filter pill", () => {
     render(
       <LocalizationProvider>
         <TravelGlobeCard trips={sampleTrips} language="zh" />
@@ -158,6 +214,13 @@ describe("TravelGlobeCard & TripsListView Integration Smoke Tests", () => {
 
     expect(screen.getByTestId("globe-stat-trips")).toHaveTextContent("1");
     expect(screen.getByTestId("globe-stat-flights")).toHaveTextContent("1");
+    expect(screen.getByTestId("globe-stat-countries")).toHaveTextContent(
+      "2 國 · 2 機場"
+    );
+    expect(screen.getByTestId("globe-country-chip-KR")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("globe-country-chip-JP")
+    ).not.toBeInTheDocument();
     expect(screen.getByTestId("globe-pin-chip-airport-ICN")).toBeInTheDocument();
     expect(
       screen.queryByTestId("globe-pin-chip-airport-NRT")
@@ -228,17 +291,19 @@ describe("TravelGlobeCard & TripsListView Integration Smoke Tests", () => {
     expect(screen.getByTestId("travel-globe-section")).toBeInTheDocument();
 
     // Wait for React.lazy TravelGlobeCard to resolve
-    const nrtChip = await screen.findByTestId("globe-pin-chip-airport-NRT");
+    const jpChip = await screen.findByTestId("globe-country-chip-JP");
 
     // Both trip cards are visible initially
     expect(screen.getByText("Tokyo Autumn Escape")).toBeInTheDocument();
     expect(screen.getByText("Seoul Winter Food Run")).toBeInTheDocument();
 
-    // Highlighting NRT filters trips down to Tokyo only and shows dismissible filter pill
-    fireEvent.click(nrtChip);
+    // Highlighting Japan filters trips down to Tokyo only and shows dismissible filter pill
+    fireEvent.click(jpChip);
 
     await waitFor(() => {
-      expect(screen.getByTestId("globe-highlight-pill")).toHaveTextContent("NRT");
+      expect(screen.getByTestId("globe-highlight-pill")).toHaveTextContent(
+        "日本"
+      );
     });
     expect(screen.getByText("Tokyo Autumn Escape")).toBeInTheDocument();
     expect(screen.queryByText("Seoul Winter Food Run")).not.toBeInTheDocument();
