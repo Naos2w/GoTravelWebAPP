@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from "react";
 import {
   Plus,
   Check,
@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   Search,
   Compass,
+  Globe2,
   X as CloseIcon,
   WifiOff,
   RefreshCw,
@@ -18,6 +19,8 @@ import { TripCard, getTripTiming } from "../features/trips/TripCard";
 import { TripForm } from "../features/trips/TripForm";
 import { AdSlot } from "../shared/components/AdSlot";
 import { SiteFooter } from "./LegalPages";
+
+const TravelGlobeCard = lazy(() => import("../features/trips/TravelGlobeCard"));
 
 export interface TripsListViewProps {
   trips: Trip[];
@@ -62,13 +65,32 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
     "all"
   );
   const [isEditMode, setIsEditMode] = useState(false);
+  const [globeHighlight, setGlobeHighlight] = useState<{
+    tripIds: string[];
+    label: string;
+  } | null>(null);
 
-  // Automatically reset edit mode if all trips are deleted
+  const handleGlobeHighlight = useCallback(
+    (tripIds: string[] | null, label?: string) => {
+      if (!tripIds || tripIds.length === 0) {
+        setGlobeHighlight(null);
+        return;
+      }
+      setGlobeHighlight({
+        tripIds,
+        label: label || "",
+      });
+    },
+    []
+  );
+
+  // Automatically reset edit mode & globe filter if all trips are deleted
   useEffect(() => {
-    if (trips.length === 0 && isEditMode) {
-      setIsEditMode(false);
+    if (trips.length === 0) {
+      if (isEditMode) setIsEditMode(false);
+      if (globeHighlight) setGlobeHighlight(null);
     }
-  }, [trips.length, isEditMode]);
+  }, [trips.length, isEditMode, globeHighlight]);
 
   const { filteredTrips, tripCounts } = useMemo(() => {
     let all = 0;
@@ -86,7 +108,16 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
     });
 
     const query = tripSearchQuery.trim().toLowerCase();
+    const highlightSet =
+      globeHighlight && globeHighlight.tripIds.length > 0
+        ? new Set(globeHighlight.tripIds)
+        : null;
+
     const result = trips.filter((trip) => {
+      if (highlightSet && !highlightSet.has(trip.id)) {
+        return false;
+      }
+
       if (tripFilter !== "all") {
         const timing = getTripTiming(trip.startDate, trip.endDate);
         if (tripFilter === "upcoming" && timing.status === "past") return false;
@@ -106,7 +137,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
       filteredTrips: result,
       tripCounts: { all, upcoming, past },
     };
-  }, [trips, tripSearchQuery, tripFilter]);
+  }, [trips, tripSearchQuery, tripFilter, globeHighlight]);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -329,6 +360,62 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
         )}
       </div>
 
+      {/* Interactive 3D Travel Footprint Globe (lazy-loaded when trips exist) */}
+      {trips.length > 0 && (
+        <div className="mb-8" data-testid="travel-globe-section">
+          <Suspense
+            fallback={
+              <div
+                role="status"
+                aria-label={t("globeLoading")}
+                className="ios27-card rounded-[28px] p-5 sm:p-6 border border-black/[0.06] dark:border-white/[0.10] flex items-center gap-3 text-xs font-semibold text-[#68707D] dark:text-[#8B93A1]"
+              >
+                <div className="w-9 h-9 rounded-2xl bg-ns-blue/12 text-ns-blue flex items-center justify-center shrink-0">
+                  <Globe2 size={18} />
+                </div>
+                <span>{t("globeLoading")}</span>
+              </div>
+            }
+          >
+            <TravelGlobeCard
+              trips={trips}
+              language={language}
+              onHighlightTripIds={handleGlobeHighlight}
+              activeHighlightLabel={globeHighlight?.label ?? null}
+              onSelectTrip={onSelectTrip}
+            />
+          </Suspense>
+        </div>
+      )}
+
+      {/* Active Globe Footprint Filter Pill */}
+      {trips.length > 0 && globeHighlight && (
+        <div className="mb-5 flex items-center gap-2 flex-wrap">
+          <span
+            data-testid="globe-highlight-pill"
+            className="inline-flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-full text-xs font-bold bg-ns-blue/12 text-ns-blue border border-ns-blue/25 whitespace-nowrap shrink-0 max-w-full"
+          >
+            <Globe2 size={13} className="shrink-0" />
+            <span className="truncate max-w-[180px] sm:max-w-[320px]">
+              {t("globeFilterBadge").replace("{label}", globeHighlight.label)}
+            </span>
+            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-ns-blue/15 tabular-nums">
+              {filteredTrips.length}
+            </span>
+            <button
+              type="button"
+              data-testid="globe-highlight-clear-btn"
+              onClick={() => setGlobeHighlight(null)}
+              aria-label={t("globeClearHighlight")}
+              title={t("globeClearHighlight")}
+              className="w-5 h-5 rounded-full inline-flex items-center justify-center hover:bg-ns-blue/20 active:scale-95 transition-all cursor-pointer shrink-0"
+            >
+              <CloseIcon size={12} />
+            </button>
+          </span>
+        </div>
+      )}
+
       {/* Zero State: No trips at all */}
       {trips.length === 0 && (
         <div className="py-16 sm:py-24 px-6 text-center max-w-lg mx-auto flex flex-col items-center animate-in fade-in zoom-in-95 duration-300">
@@ -381,6 +468,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
             onClick={() => {
               setTripSearchQuery("");
               setTripFilter("all");
+              setGlobeHighlight(null);
             }}
             className="text-xs font-bold text-primary hover:underline cursor-pointer"
           >
