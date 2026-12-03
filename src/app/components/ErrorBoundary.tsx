@@ -97,7 +97,7 @@ export class ErrorBoundary extends React.Component<
         className={containerClass}
       >
         <div className="w-full max-w-md ios27-card rounded-[28px] p-6 sm:p-8 text-center border border-black/[0.06] dark:border-white/[0.12] bg-white/85 dark:bg-[#14161D]/85 backdrop-blur-2xl shadow-xl space-y-5">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-500/10 dark:bg-rose-500/15 border border-rose-500/20 flex items-center justify-center text-rose-500">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-ns-red/10 dark:bg-ns-red/15 border border-ns-red/20 flex items-center justify-center text-ns-red">
             <AlertTriangle size={26} />
           </div>
 

@@ -236,9 +236,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             <div
               className={`p-2.5 rounded-2xl ${
                 spentTotal > budgetLimit
-                  ? "bg-rose-500/10 text-rose-500"
+                  ? "bg-ns-red/10 text-ns-red"
                   : budgetPercent > 80
-                  ? "bg-amber-500/10 text-amber-500"
+                  ? "bg-ns-amber/10 text-ns-amber"
                   : "bg-primary/10 dark:bg-primary/20 text-primary"
               }`}
             >
@@ -262,9 +262,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               <span
                 className={`text-3xl font-mono font-extrabold tabular-nums ${
                   spentTotal > budgetLimit
-                    ? "text-rose-500"
+                    ? "text-ns-red"
                     : budgetPercent > 80
-                    ? "text-amber-500"
+                    ? "text-ns-amber"
                     : "text-slate-900 dark:text-white"
                 }`}
               >
@@ -276,9 +276,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               <div
                 className={`h-full rounded-full transition-all duration-500 ${
                   spentTotal > budgetLimit
-                    ? "bg-rose-500"
+                    ? "bg-ns-red"
                     : budgetPercent > 80
-                    ? "bg-amber-500"
+                    ? "bg-ns-amber"
                     : "bg-primary"
                 }`}
                 style={{
@@ -294,7 +294,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                 <div
                   className={`font-mono font-bold tabular-nums ${
                     spentTotal > budgetLimit
-                      ? "text-rose-500"
+                      ? "text-ns-red"
                       : "text-slate-700 dark:text-slate-200"
                   }`}
                 >
@@ -427,7 +427,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                     <span className="text-sm font-bold text-slate-900 dark:text-white line-clamp-1 group-hover:text-primary transition-colors">
                       {item.placeName}
                     </span>
-                    <span className="text-[11px] font-mono font-bold text-primary dark:text-sky-400 bg-primary/10 px-2 py-0.5 rounded-md tabular-nums shrink-0">
+                    <span className="text-[11px] font-mono font-bold text-ns-blue bg-ns-blue/10 px-2 py-0.5 rounded-md tabular-nums shrink-0">
                       {item.time}
                     </span>
                   </div>
@@ -449,7 +449,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         <div className="col-span-6 lg:col-span-4 ios27-card rounded-[28px] p-7 flex flex-col">
           <div className="flex justify-between items-center mb-5">
             <div className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-[0.14em] flex items-center gap-2">
-              <CheckSquare size={14} className="text-emerald-500" />{" "}
+              <CheckSquare size={14} className="text-ns-green" />{" "}
               {t("checklistSummary")}
             </div>
             <div className="text-2xl font-mono font-extrabold text-slate-900 dark:text-white tabular-nums">
@@ -464,7 +464,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                 </div>
                 <div className="flex-1 h-1.5 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                    className="h-full bg-ns-green rounded-full transition-all duration-500"
                     style={{
                       width: `${(stat.completed / stat.total) * 100}%`,
                     }}
@@ -500,7 +500,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             <button
               type="button"
               onClick={() => onDeleteTripClick(trip)}
-              className="h-12 flex items-center justify-center gap-2 text-rose-500/80 hover:text-rose-600 font-semibold text-xs tracking-wide bg-white/70 dark:bg-white/[0.03] border border-rose-200/60 dark:border-rose-900/30 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-2xl transition-all active:scale-95 whitespace-nowrap cursor-pointer"
+              className="h-12 flex items-center justify-center gap-2 text-ns-red/85 hover:text-ns-red font-semibold text-xs tracking-wide bg-white/70 dark:bg-white/[0.03] border border-ns-red/25 hover:bg-ns-red/10 rounded-2xl transition-all active:scale-95 whitespace-nowrap cursor-pointer"
             >
               <Trash2 size={14} /> {t("deleteTrip")}
             </button>

@@ -78,14 +78,14 @@ const SegmentRow: React.FC<{ seg: FlightSegment; onRemove?: () => void }> = ({ s
     <div className="flex items-center gap-2 shrink-0">
       <span className="dark:text-white tabular-nums whitespace-nowrap">
         {DateTimeUtils.formatTime24(seg.departureTime)} → {DateTimeUtils.formatTime24(seg.arrivalTime)}
-        {plusDays > 0 && <sup className="ml-0.5 text-[9px] font-black text-orange-500">+{plusDays}</sup>}
+        {plusDays > 0 && <sup className="ml-0.5 text-[9px] font-black text-ns-amber">+{plusDays}</sup>}
       </span>
       {onRemove && (
         <button
           type="button"
           aria-label="remove"
           onClick={(e) => { e.stopPropagation(); onRemove(); }}
-          className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-full"
+          className="p-1 text-ns-red hover:bg-ns-red/10 rounded-full"
         >
           <X size={12} />
         </button>
@@ -589,8 +589,8 @@ export const TripForm: React.FC<Props> = ({ onClose, onSubmit }) => {
 
   // ---------- Render helpers ----------
 
-  const inputClass = (isError: boolean) => `w-full p-3 bg-gray-50 dark:bg-white/[0.05] dark:text-white rounded-xl font-black border-2 outline-none transition-all ${isError ? 'border-red-500 bg-red-50/10 focus:ring-4 focus:ring-red-500/20 animate-pulse-soft' : 'border-slate-100 dark:border-white/[0.08] focus:border-primary/20'}`;
-  const labelClass = (isError?: boolean) => `text-[10px] font-black uppercase tracking-widest ${isError ? 'text-red-500' : 'text-slate-400'}`;
+  const inputClass = (isError: boolean) => `w-full p-3 bg-gray-50 dark:bg-white/[0.05] dark:text-white rounded-xl font-black border-2 outline-none transition-all ${isError ? 'border-ns-red bg-ns-red/10 focus:ring-4 focus:ring-ns-red/20 animate-pulse-soft' : 'border-slate-100 dark:border-white/[0.08] focus:border-primary/20'}`;
+  const labelClass = (isError?: boolean) => `text-[10px] font-black uppercase tracking-widest ${isError ? 'text-ns-red' : 'text-slate-400'}`;
   const primaryBtn = 'w-full bg-primary text-white py-3.5 rounded-xl font-black text-xs shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2';
   const darkBtn = 'w-full bg-slate-900 dark:bg-white dark:text-slate-900 text-white py-4 rounded-xl font-black transition-all active:scale-95 flex items-center justify-center gap-2';
   const ghostBtn = 'w-full text-xs font-black text-slate-400 py-2 flex items-center justify-center gap-1';
@@ -628,21 +628,21 @@ export const TripForm: React.FC<Props> = ({ onClose, onSubmit }) => {
     if (!searchIssue || searchIssue.dir !== dir) return null;
     const isError = searchIssue.kind === 'error';
     return (
-      <div role="alert" className="rounded-2xl border border-amber-300/60 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-4 space-y-3">
+      <div role="alert" className="rounded-2xl border border-ns-amber/30 bg-ns-amber/10 p-4 space-y-3">
         <div className="flex gap-3">
-          <AlertCircle size={18} className="text-amber-500 shrink-0 mt-0.5" />
+          <AlertCircle size={18} className="text-ns-amber shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p className="text-sm font-black text-amber-700 dark:text-amber-300">{isError ? t('tfApiErrorTitle') : t('tfNoFlightsTitle')}</p>
-            <p className="text-xs font-bold text-amber-700/80 dark:text-amber-200/70 leading-relaxed">{isError ? t('tfApiErrorDesc') : t('tfNoFlightsDesc')}</p>
+            <p className="text-sm font-black text-ns-amber">{isError ? t('tfApiErrorTitle') : t('tfNoFlightsTitle')}</p>
+            <p className="text-xs font-bold text-ns-amber/80 leading-relaxed">{isError ? t('tfApiErrorDesc') : t('tfNoFlightsDesc')}</p>
           </div>
         </div>
         <div className="flex flex-col gap-2">
           {!showManual && (
-            <button type="button" onClick={() => openManual(dir)} className="w-full py-2.5 rounded-xl bg-white dark:bg-white/[0.08] border border-amber-200 dark:border-white/[0.12] text-xs font-black text-slate-800 dark:text-white flex items-center justify-center gap-2 active:scale-95 transition-all">
+            <button type="button" onClick={() => openManual(dir)} className="w-full py-2.5 rounded-xl bg-white dark:bg-white/[0.08] border border-ns-amber/25 dark:border-white/[0.12] text-xs font-black text-slate-800 dark:text-white flex items-center justify-center gap-2 active:scale-95 transition-all">
               <PenLine size={14} /> {t('tfManualEntry')}
             </button>
           )}
-          <button type="button" onClick={skipToQuick} className="w-full py-2.5 rounded-xl text-xs font-black text-amber-700 dark:text-amber-300 flex items-center justify-center gap-2 hover:bg-amber-100/60 dark:hover:bg-white/[0.05] active:scale-95 transition-all">
+          <button type="button" onClick={skipToQuick} className="w-full py-2.5 rounded-xl text-xs font-black text-ns-amber flex items-center justify-center gap-2 hover:bg-ns-amber/15 active:scale-95 transition-all">
             <Zap size={14} /> {t('tfSkipToQuick')}
           </button>
         </div>
@@ -685,7 +685,7 @@ export const TripForm: React.FC<Props> = ({ onClose, onSubmit }) => {
             <input id="manual-arr-time" type="datetime-local" value={manual.arrTime} onChange={e => setField('arrTime', e.target.value)} className={`${inputClass(manualError && !manual.arrTime)} text-xs tabular-nums`} />
           </div>
         </div>
-        {manualError && <p role="alert" className="text-xs font-black text-red-500">{t('tfManualInvalid')}</p>}
+        {manualError && <p role="alert" className="text-xs font-black text-ns-red">{t('tfManualInvalid')}</p>}
         <button type="button" onClick={() => submitManual(dir)} className={primaryBtn}>
           <Plus size={14} /> {t('tfAddSegment')}
         </button>
@@ -816,18 +816,18 @@ export const TripForm: React.FC<Props> = ({ onClose, onSubmit }) => {
       <div className="space-y-1">
         <label htmlFor="trip-name" className={labelClass(!!quickErrors.tripName)}>{t('tfTripName')}</label>
         <input id="trip-name" value={tripName} onChange={e => { setTripName(e.target.value); setQuickErrors({ ...quickErrors, tripName: '' }); }} className={inputClass(!!quickErrors.tripName)} placeholder={t('tfTripNamePlaceholder')} autoFocus />
-        {quickErrors.tripName && <p className="text-[11px] font-black text-red-500">{quickErrors.tripName}</p>}
+        {quickErrors.tripName && <p className="text-[11px] font-black text-ns-red">{quickErrors.tripName}</p>}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4" data-testid="quick-date-grid">
         <div className="space-y-1 min-w-0">
           <label className={labelClass(!!quickErrors.startDate)}>{t('tfStartDate')}</label>
           <SegmentedDateInput value={startDate} onChange={val => { setStartDate(val); setQuickErrors({ ...quickErrors, startDate: '', endDate: '' }); }} hasError={!!quickErrors.startDate} />
-          {quickErrors.startDate && <p className="text-[11px] font-black text-red-500">{quickErrors.startDate}</p>}
+          {quickErrors.startDate && <p className="text-[11px] font-black text-ns-red">{quickErrors.startDate}</p>}
         </div>
         <div className="space-y-1 min-w-0">
           <label className={labelClass(!!quickErrors.endDate)}>{t('tfEndDate')}</label>
           <SegmentedDateInput value={endDate} onChange={val => { setEndDate(val); setQuickErrors({ ...quickErrors, endDate: '' }); }} hasError={!!quickErrors.endDate} />
-          {quickErrors.endDate && <p className="text-[11px] font-black text-red-500">{quickErrors.endDate}</p>}
+          {quickErrors.endDate && <p className="text-[11px] font-black text-ns-red">{quickErrors.endDate}</p>}
         </div>
       </div>
       {showBadge && (

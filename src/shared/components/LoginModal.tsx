@@ -122,7 +122,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         <div className="flex justify-between items-start relative z-10">
           <div>
             {isSessionExpired ? (
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center shrink-0 mb-3 animate-in zoom-in-75">
+              <div className="w-12 h-12 rounded-2xl bg-ns-amber/10 border border-ns-amber/20 text-ns-amber flex items-center justify-center shrink-0 mb-3 animate-in zoom-in-75">
                 <ShieldAlert size={26} />
               </div>
             ) : isTripAccess ? (
@@ -161,7 +161,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
         {/* Error message alert */}
         {errorMessage && (
-          <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 text-red-600 dark:text-red-400 p-3 rounded-2xl text-xs flex items-center gap-2.5 animate-in slide-in-from-top-2">
+          <div className="bg-ns-red/10 border border-ns-red/20 text-ns-red p-3 rounded-2xl text-xs flex items-center gap-2.5 animate-in slide-in-from-top-2">
             <AlertCircle size={16} className="shrink-0" />
             <span className="flex-1 font-medium">{errorMessage}</span>
           </div>
@@ -203,12 +203,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
           {/* Email Magic Link Section */}
           {isEmailSent ? (
-            <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 p-5 rounded-2xl text-center space-y-2 animate-in fade-in zoom-in-95">
-              <CheckCircle2 size={32} className="text-emerald-500 mx-auto" />
-              <div className="font-bold text-sm text-emerald-800 dark:text-emerald-300">
+            <div className="bg-ns-green/10 border border-ns-green/20 p-5 rounded-2xl text-center space-y-2 animate-in fade-in zoom-in-95">
+              <CheckCircle2 size={32} className="text-ns-green mx-auto" />
+              <div className="font-bold text-sm text-ns-green">
                 {t("magicLinkSent")}
               </div>
-              <p className="text-xs text-emerald-600/80 dark:text-emerald-400/80 font-mono">
+              <p className="text-xs text-ns-green/80 font-mono">
                 {email}
               </p>
               <button

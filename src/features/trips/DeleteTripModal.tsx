@@ -60,14 +60,14 @@ export const DeleteTripModal: React.FC<DeleteTripModalProps> = ({
             <div
               className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
                 isOwner
-                  ? "bg-rose-50 dark:bg-rose-950/40 text-rose-500 border border-rose-200/60 dark:border-rose-900/40"
-                  : "bg-amber-50 dark:bg-amber-950/40 text-amber-500 border border-amber-200/60 dark:border-amber-900/40"
+                  ? "bg-ns-red/10 text-ns-red border border-ns-red/25"
+                  : "bg-ns-amber/10 text-ns-amber border border-ns-amber/25"
               }`}
             >
               {isOwner ? <Trash2 size={22} /> : <LogOut size={22} />}
             </div>
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-rose-500 dark:text-rose-400">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-ns-red">
                 {isOwner ? t("actionIrreversible") : t("permissionGuest")}
               </span>
               <h3
@@ -123,8 +123,8 @@ export const DeleteTripModal: React.FC<DeleteTripModalProps> = ({
             data-testid="confirm-trip-action-btn"
             className={`flex-1 px-5 py-3.5 font-bold rounded-2xl transition-all shadow-sm active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer text-sm ${
               isOwner
-                ? "bg-rose-600 hover:bg-rose-700 text-white"
-                : "bg-amber-600 hover:bg-amber-700 text-white"
+                ? "bg-ns-red hover:bg-ns-red/90 text-white"
+                : "bg-ns-amber hover:bg-ns-amber/90 text-white"
             }`}
           >
             {isDeleting ? (

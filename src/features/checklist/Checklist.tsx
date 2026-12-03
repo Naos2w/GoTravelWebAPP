@@ -18,27 +18,27 @@ interface Props {
 const CATEGORY_META: Record<string, { icon: any; color: string; bg: string; badgeBg: string }> = {
   Documents: {
     icon: FileText,
-    color: 'text-blue-500 dark:text-blue-400',
-    bg: 'bg-blue-500',
-    badgeBg: 'bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400'
+    color: 'text-ns-blue',
+    bg: 'bg-ns-blue',
+    badgeBg: 'bg-ns-blue/10 text-ns-blue border border-ns-blue/20'
   },
   Gear: {
     icon: Zap,
-    color: 'text-amber-500 dark:text-amber-400',
-    bg: 'bg-amber-500',
-    badgeBg: 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400'
+    color: 'text-ns-amber',
+    bg: 'bg-ns-amber',
+    badgeBg: 'bg-ns-amber/10 text-ns-amber border border-ns-amber/20'
   },
   Clothing: {
     icon: Shirt,
-    color: 'text-indigo-500 dark:text-indigo-400',
-    bg: 'bg-indigo-500',
-    badgeBg: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400'
+    color: 'text-ns-indigo',
+    bg: 'bg-ns-indigo',
+    badgeBg: 'bg-ns-indigo/10 text-ns-indigo border border-ns-indigo/20'
   },
   Toiletries: {
     icon: Sparkles,
-    color: 'text-teal-500 dark:text-teal-400',
-    bg: 'bg-teal-500',
-    badgeBg: 'bg-teal-50 text-teal-600 dark:bg-teal-950/40 dark:text-teal-400'
+    color: 'text-ns-green',
+    bg: 'bg-ns-green',
+    badgeBg: 'bg-ns-green/10 text-ns-green border border-ns-green/20'
   },
   Other: {
     icon: Tag,
@@ -316,10 +316,10 @@ export const Checklist: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
           type="button"
           disabled={isGuest}
           onClick={() => applySmartTemplate(key)}
-          className={`text-xs px-3.5 py-1.5 font-bold transition-all active:scale-95 cursor-pointer disabled:opacity-40 border border-primary/20 bg-primary/10 hover:bg-primary hover:text-white text-primary dark:text-blue-300 dark:hover:text-white ${
+          className={`text-xs px-3.5 py-1.5 font-bold transition-all active:scale-95 cursor-pointer disabled:opacity-40 border border-ns-blue/20 bg-ns-blue/10 hover:bg-ns-blue hover:text-white text-ns-blue ${
             centered
-              ? 'rounded-full dark:bg-primary/20 shadow-sm'
-              : 'rounded-xl dark:bg-primary/15'
+              ? 'rounded-full dark:bg-ns-blue/20 shadow-sm'
+              : 'rounded-xl dark:bg-ns-blue/15'
           }`}
         >
           {key === 'shopping' ? t('templateShopping') : key === 'island' ? t('templateIsland') : t('templateBusiness')}
@@ -384,7 +384,7 @@ export const Checklist: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
         <div className="mb-8 bg-slate-50/80 dark:bg-white/[0.03] p-5 rounded-2xl border border-slate-100 dark:border-white/[0.06]">
           <div className="flex justify-between items-center text-[11px] font-semibold mb-2.5 text-slate-500 dark:text-slate-400">
             <span>{labels.ready}</span>
-            <span className={`font-mono font-bold tabular-nums ${globalProgress === 100 ? "text-emerald-500" : "text-primary"}`}>
+            <span className={`font-mono font-bold tabular-nums ${globalProgress === 100 ? "text-ns-green" : "text-primary"}`}>
               {globalProgress}%
             </span>
           </div>
@@ -392,7 +392,7 @@ export const Checklist: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
             <div 
               className={`h-full transition-all duration-700 ease-out rounded-full ${
                 globalProgress === 100 
-                  ? 'bg-emerald-500' 
+                  ? 'bg-ns-green' 
                   : 'bg-primary'
               }`} 
               style={{ width: `${globalProgress}%` }} 
@@ -529,7 +529,7 @@ export const Checklist: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
                         </h3>
                         <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full tabular-nums ${
                           isComplete 
-                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400' 
+                            ? 'bg-ns-green/15 text-ns-green' 
                             : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
                         }`}>
                           {catCompleted}/{totalInCat}
@@ -579,7 +579,7 @@ export const Checklist: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
                         
                         <button 
                           onClick={(e) => { e.stopPropagation(); deleteItem(item.id); }} 
-                          className="p-1.5 text-slate-300 hover:text-red-500 transition-all active:scale-90 opacity-100 sm:opacity-0 sm:group-hover/item:opacity-100 cursor-pointer"
+                          className="p-1.5 text-slate-300 hover:text-ns-red transition-all active:scale-90 opacity-100 sm:opacity-0 sm:group-hover/item:opacity-100 cursor-pointer"
                           aria-label="Delete item"
                         >
                           <Trash2 size={15}/>

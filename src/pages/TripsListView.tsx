@@ -155,7 +155,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
               role="status"
               data-testid="sync-status-pill"
               data-sync-status="offline"
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300 border border-amber-500/25 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-ns-amber/10 dark:bg-ns-amber/15 text-ns-amber border border-ns-amber/25 whitespace-nowrap shrink-0"
             >
               <WifiOff size={10} className="shrink-0" />
               <span>{t("syncOffline")}</span>
@@ -167,7 +167,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
               data-testid="sync-retry-btn"
               data-sync-status="error"
               onClick={onManualResync}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 dark:bg-rose-500/20 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/25 whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-ns-red/10 dark:bg-ns-red/15 hover:bg-ns-red/20 text-ns-red border border-ns-red/25 whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer"
               title={t("syncRetry")}
             >
               <RefreshCw size={10} className="shrink-0" />
@@ -181,13 +181,13 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
       </header>
 
       {error && (
-        <div className="p-6 bg-red-50 dark:bg-red-900/20 border border-red-200 rounded-3xl flex items-center gap-4 mb-8">
-          <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center shrink-0">
-            <AlertTriangle className="text-red-500" size={20} />
+        <div className="p-6 bg-ns-red/10 border border-ns-red/25 rounded-3xl flex items-center gap-4 mb-8">
+          <div className="w-10 h-10 bg-ns-red/15 rounded-full flex items-center justify-center shrink-0">
+            <AlertTriangle className="text-ns-red" size={20} />
           </div>
           <div>
-            <h3 className="font-black text-red-600">{t("errorTitle")}</h3>
-            <p className="text-xs font-bold text-red-400">
+            <h3 className="font-black text-ns-red">{t("errorTitle")}</h3>
+            <p className="text-xs font-bold text-ns-red/80">
               {t("errorDesc")} ({error})
             </p>
           </div>
@@ -250,7 +250,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
 
         {/* Edit Mode Notice Banner */}
         {isEditMode && trips.length > 0 && (
-          <div className="p-3.5 bg-rose-50/80 dark:bg-rose-950/20 border border-rose-200/60 dark:border-rose-900/40 rounded-2xl text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center justify-between gap-2 animate-in fade-in duration-200">
+          <div className="p-3.5 bg-ns-red/10 border border-ns-red/25 rounded-2xl text-xs font-semibold text-ns-red flex items-center justify-between gap-2 animate-in fade-in duration-200">
             <div className="flex items-center gap-2 min-w-0">
               <Trash2 size={15} className="shrink-0" />
               <span className="truncate">{t("manageTripsHint")}</span>

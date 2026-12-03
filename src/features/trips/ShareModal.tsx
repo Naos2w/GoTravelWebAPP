@@ -123,7 +123,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                         <div
                           className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs ${
                             isJoined
-                              ? "bg-indigo-100 dark:bg-indigo-900/60 text-indigo-500"
+                              ? "bg-ns-indigo/15 text-ns-indigo"
                               : "bg-slate-200 dark:bg-white/[0.08] text-slate-500 dark:text-slate-300"
                           }`}
                         >
@@ -144,7 +144,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                         {isOwner && (
                           <button
                             onClick={() => onRemoveInvite(e)}
-                            className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                            className="p-1.5 text-slate-300 hover:text-ns-red hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-all opacity-0 group-hover:opacity-100"
                           >
                             <CloseIcon size={14} />
                           </button>

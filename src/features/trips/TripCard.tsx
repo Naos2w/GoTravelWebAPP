@@ -111,7 +111,7 @@ export const TripCard: React.FC<TripCardProps> = ({
   const renderStatusBadge = () => {
     if (timing.status === "ongoing") {
       return (
-        <span className="backdrop-blur-md bg-emerald-500/90 text-white px-2.5 py-1 rounded-full text-[11px] font-bold shadow-sm flex items-center gap-1.5">
+        <span className="backdrop-blur-md bg-ns-green/90 text-white px-2.5 py-1 rounded-full text-[11px] font-bold shadow-sm flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
           {t("statusOngoing")}
         </span>
@@ -157,7 +157,7 @@ export const TripCard: React.FC<TripCardProps> = ({
       }}
       className={`group relative ios27-card rounded-[28px] border ${
         isEditMode
-          ? "border-rose-400/60 dark:border-rose-500/50 ring-2 ring-rose-500/20"
+          ? "border-ns-red/60 ring-2 ring-ns-red/20"
           : "border-slate-200/70 dark:border-white/12"
       } shadow-ios overflow-hidden cursor-pointer transition-all duration-300 ease-spring hover:-translate-y-1.5 hover:shadow-ios-lg active:scale-[0.99] flex flex-col justify-between`}
     >
@@ -189,7 +189,7 @@ export const TripCard: React.FC<TripCardProps> = ({
                 {t("permissionEditor")}
               </span>
             ) : (
-              <span className="backdrop-blur-md bg-amber-500/30 text-amber-200 border border-amber-400/30 px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1">
+              <span className="backdrop-blur-md bg-ns-amber/30 text-white border border-ns-amber/40 px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1">
                 {t("permissionGuest")}
               </span>
             )}
@@ -207,8 +207,8 @@ export const TripCard: React.FC<TripCardProps> = ({
               data-testid={isOwner ? "trip-delete-btn" : "trip-leave-btn"}
               className={`w-9 h-9 rounded-full ${
                 isOwner
-                  ? "bg-rose-600 hover:bg-rose-700 text-white shadow-md"
-                  : "bg-amber-600 hover:bg-amber-700 text-white shadow-md"
+                  ? "bg-ns-red hover:bg-ns-red/90 text-white shadow-md"
+                  : "bg-ns-amber hover:bg-ns-amber/90 text-white shadow-md"
               } flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-90 cursor-pointer animate-in zoom-in-75 fade-in ring-2 ring-white/90 dark:ring-[#060709]`}
             >
               {isOwner ? <Trash2 size={16} /> : <LogOut size={16} />}

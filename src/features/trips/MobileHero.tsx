@@ -158,7 +158,7 @@ export const MobileHero: React.FC<MobileHeroProps> = ({
           </div>
           <div className="h-2 bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden">
             <div
-              className="h-full bg-blue-500 rounded-full"
+              className="h-full bg-ns-blue rounded-full"
               style={{ width: `${countdownPercent}%` }}
             />
           </div>
@@ -185,9 +185,9 @@ export const MobileHero: React.FC<MobileHeroProps> = ({
             <div
               className={`h-full rounded-full ${
                 spentTotal > budgetLimit
-                  ? "bg-rose-500"
+                  ? "bg-ns-red"
                   : budgetPercent > 80
-                  ? "bg-amber-500"
+                  ? "bg-ns-amber"
                   : "bg-primary"
               }`}
               style={{ width: `${Math.min(budgetPercent, 100)}%` }}
@@ -206,7 +206,7 @@ export const MobileHero: React.FC<MobileHeroProps> = ({
           </div>
           <div className="h-2 bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden">
             <div
-              className="h-full bg-emerald-500 rounded-full"
+              className="h-full bg-ns-green rounded-full"
               style={{ width: `${packingPercent}%` }}
             />
           </div>
@@ -348,7 +348,7 @@ export const MobileHero: React.FC<MobileHeroProps> = ({
             <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-[0.14em] flex items-center gap-1.5">
               <CheckSquare size={12} /> {t("checklistSummary")}
             </span>
-            <span className="text-xs font-mono font-bold text-emerald-500 tabular-nums">
+            <span className="text-xs font-mono font-bold text-ns-green tabular-nums">
               {packingPercent}%
             </span>
           </div>
@@ -360,7 +360,7 @@ export const MobileHero: React.FC<MobileHeroProps> = ({
                 </div>
                 <div className="flex-1 h-1.5 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-emerald-500 rounded-full"
+                    className="h-full bg-ns-green rounded-full"
                     style={{
                       width: `${(stat.completed / stat.total) * 100}%`,
                     }}
