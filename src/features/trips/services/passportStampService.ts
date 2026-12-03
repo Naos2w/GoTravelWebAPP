@@ -1,7 +1,7 @@
 import { FlightSegment, Trip } from "../../../types";
 import { COUNTRY_META, getAirportCountry } from "../../flights/services/airportCoordsService";
 
-export type PassportStampKind = "departure" | "arrival" | "transit";
+export type PassportStampKind = "departure" | "arrival";
 export type PassportStampShape = "rect" | "oval" | "round" | "oct";
 export type PassportStampTone = "blue" | "green" | "red" | "indigo";
 
@@ -43,9 +43,7 @@ function getDeterministicStyle(
   const shape = STAMP_SHAPES[hash % STAMP_SHAPES.length];
 
   let inkTone: PassportStampTone;
-  if (kind === "transit") {
-    inkTone = "indigo";
-  } else if (kind === "departure") {
+  if (kind === "departure") {
     inkTone = (hash >>> 2) % 2 === 0 ? "blue" : "indigo";
   } else {
     inkTone = (hash >>> 2) % 2 === 0 ? "green" : "red";
@@ -136,6 +134,100 @@ function resolveCountryMeta(airportCode: string): {
   };
 }
 
+function normalizeAirport(raw?: string): string {
+  return (raw || "").trim().toUpperCase();
+}
+
+function getLegAirline(leg: FlightSegment): string | undefined {
+  return leg.airlineNameEn || leg.airlineNameZh || leg.airline || leg.airlineID;
+}
+
+interface HomeCountryResolution {
+  homeCountry: string | null;
+  earliestOutboundFlightIdx: number | null;
+}
+
+function resolveEarliestCountry(
+  candidates: Array<{ flightIdx: number; country: string | null; timestampMs: number | null }>
+): { earliestFlightIdx: number | null; country: string | null } {
+  if (candidates.length === 0) {
+    return { earliestFlightIdx: null, country: null };
+  }
+  const sorted = [...candidates].sort((a, b) => {
+    if (a.timestampMs !== null && b.timestampMs !== null) {
+      if (a.timestampMs !== b.timestampMs) return a.timestampMs - b.timestampMs;
+    } else if (a.timestampMs !== null) {
+      return -1;
+    } else if (b.timestampMs !== null) {
+      return 1;
+    }
+    return a.flightIdx - b.flightIdx;
+  });
+  const known = sorted.find((c) => c.country !== null);
+  return {
+    earliestFlightIdx: sorted[0].flightIdx,
+    country: known?.country ?? null,
+  };
+}
+
+/**
+ * Determines the trip's home country from the earliest/first outbound leg's first origin
+ * airport, falling back to the inbound leg's final destination when no outbound leg exists.
+ */
+function resolveTripHomeCountry(flights: Trip["flights"]): HomeCountryResolution {
+  const safeFlights = flights ?? [];
+  const outboundCandidates: Array<{
+    flightIdx: number;
+    country: string | null;
+    timestampMs: number | null;
+  }> = [];
+  const inboundCandidates: Array<{
+    flightIdx: number;
+    country: string | null;
+    timestampMs: number | null;
+  }> = [];
+
+  safeFlights.forEach((flight, flightIdx) => {
+    const outLegs = flattenSegments(flight.outbound);
+    if (outLegs.length > 0) {
+      const originCode = normalizeAirport(outLegs[0].departureAirport);
+      if (originCode) {
+        outboundCandidates.push({
+          flightIdx,
+          country: getAirportCountry(originCode),
+          timestampMs: parseStampDateTime(outLegs[0].departureTime).timestampMs,
+        });
+      }
+    }
+
+    const inLegs = flattenSegments(flight.inbound);
+    if (inLegs.length > 0) {
+      const destCode = normalizeAirport(inLegs[inLegs.length - 1].arrivalAirport);
+      if (destCode) {
+        inboundCandidates.push({
+          flightIdx,
+          country: getAirportCountry(destCode),
+          timestampMs: parseStampDateTime(inLegs[inLegs.length - 1].arrivalTime).timestampMs,
+        });
+      }
+    }
+  });
+
+  if (outboundCandidates.length > 0) {
+    const resolved = resolveEarliestCountry(outboundCandidates);
+    return {
+      homeCountry: resolved.country,
+      earliestOutboundFlightIdx: resolved.earliestFlightIdx,
+    };
+  }
+
+  const resolvedInbound = resolveEarliestCountry(inboundCandidates);
+  return {
+    homeCountry: resolvedInbound.country,
+    earliestOutboundFlightIdx: null,
+  };
+}
+
 interface InternalStampEntry {
   stamp: PassportStamp;
   timestampMs: number | null;
@@ -143,8 +235,8 @@ interface InternalStampEntry {
 }
 
 /**
- * Extracts chronologically sorted, strictly flight-driven passport stamps from trips.
- * Trips without flights produce 0 stamps; layover hubs emit "transit" stamps instead of false arrivals.
+ * Extracts chronologically sorted, real-world immigration passport stamps from trips.
+ * Excludes home-country departure/return, domestic flights, and airside transit layovers.
  */
 export function extractPassportStamps(
   trips: Trip[],
@@ -165,7 +257,7 @@ export function extractPassportStamps(
     tripId: string;
     tripName: string;
   }) => {
-    const airportCode = (params.rawAirport || "").trim().toUpperCase();
+    const airportCode = normalizeAirport(params.rawAirport);
     if (!airportCode) return;
 
     const { countryCode, countryNameZh, countryNameEn } = resolveCountryMeta(airportCode);
@@ -205,6 +297,8 @@ export function extractPassportStamps(
     const flights = trip.flights ?? [];
     if (flights.length === 0) continue;
 
+    const { homeCountry, earliestOutboundFlightIdx } = resolveTripHomeCountry(flights);
+
     flights.forEach((flight, flightIdx) => {
       const flightKey = flight.id || `f${flightIdx}`;
       const directions: Array<{ dir: "out" | "in"; root?: FlightSegment }> = [
@@ -217,51 +311,56 @@ export function extractPassportStamps(
         if (legs.length === 0) continue;
 
         const firstLeg = legs[0];
-        pushStamp({
-          id: `${tripId}-${flightKey}-${dir}-dep-0-${(firstLeg.departureAirport || "").trim().toUpperCase()}`,
-          kind: "departure",
-          rawAirport: firstLeg.departureAirport,
-          rawDateTime: firstLeg.departureTime,
-          flightNumber: firstLeg.flightNumber,
-          airline: firstLeg.airlineNameEn || firstLeg.airlineNameZh || firstLeg.airline || firstLeg.airlineID,
-          tripId,
-          tripName,
-        });
+        const lastLeg = legs[legs.length - 1];
+        const originCode = normalizeAirport(firstLeg.departureAirport);
+        const destCode = normalizeAirport(lastLeg.arrivalAirport);
+        const originCountry = originCode ? getAirportCountry(originCode) : null;
+        const destCountry = destCode ? getAirportCountry(destCode) : null;
 
-        for (let i = 0; i < legs.length - 1; i++) {
-          const arrivingLeg = legs[i];
-          const departingLeg = legs[i + 1];
-          const layoverAirport =
-            (arrivingLeg.arrivalAirport || "").trim() ||
-            (departingLeg.departureAirport || "").trim();
-          const layoverDateTime = arrivingLeg.arrivalTime || departingLeg.departureTime;
+        const isDomestic =
+          (originCountry && destCountry && originCountry === destCountry) ||
+          (originCode !== "" && originCode === destCode);
+        if (isDomestic) continue;
+
+        const shouldStampDeparture =
+          dir === "out"
+            ? originCode !== "" &&
+              flightIdx !== earliestOutboundFlightIdx &&
+              originCountry !== null &&
+              homeCountry !== null &&
+              originCountry !== homeCountry
+            : originCode !== "" && originCountry !== homeCountry;
+
+        if (shouldStampDeparture) {
           pushStamp({
-            id: `${tripId}-${flightKey}-${dir}-tr-${i + 1}-${layoverAirport.toUpperCase()}`,
-            kind: "transit",
-            rawAirport: layoverAirport,
-            rawDateTime: layoverDateTime,
-            flightNumber: arrivingLeg.flightNumber || departingLeg.flightNumber,
-            airline:
-              arrivingLeg.airlineNameEn ||
-              arrivingLeg.airlineNameZh ||
-              arrivingLeg.airline ||
-              arrivingLeg.airlineID,
+            id: `${tripId}-${flightKey}-${dir}-dep-0-${originCode}`,
+            kind: "departure",
+            rawAirport: originCode,
+            rawDateTime: firstLeg.departureTime,
+            flightNumber: firstLeg.flightNumber,
+            airline: getLegAirline(firstLeg),
             tripId,
             tripName,
           });
         }
 
-        const lastLeg = legs[legs.length - 1];
-        pushStamp({
-          id: `${tripId}-${flightKey}-${dir}-arr-${legs.length}-${(lastLeg.arrivalAirport || "").trim().toUpperCase()}`,
-          kind: "arrival",
-          rawAirport: lastLeg.arrivalAirport,
-          rawDateTime: lastLeg.arrivalTime,
-          flightNumber: lastLeg.flightNumber,
-          airline: lastLeg.airlineNameEn || lastLeg.airlineNameZh || lastLeg.airline || lastLeg.airlineID,
-          tripId,
-          tripName,
-        });
+        const shouldStampArrival =
+          dir === "out"
+            ? destCode !== "" && destCountry !== homeCountry
+            : destCode !== "" && destCountry !== null && destCountry !== homeCountry;
+
+        if (shouldStampArrival) {
+          pushStamp({
+            id: `${tripId}-${flightKey}-${dir}-arr-${legs.length}-${destCode}`,
+            kind: "arrival",
+            rawAirport: destCode,
+            rawDateTime: lastLeg.arrivalTime,
+            flightNumber: lastLeg.flightNumber,
+            airline: getLegAirline(lastLeg),
+            tripId,
+            tripName,
+          });
+        }
       }
     });
   }

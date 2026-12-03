@@ -9,7 +9,6 @@ import {
   Download,
   PlaneLanding,
   PlaneTakeoff,
-  ArrowLeftRight,
   X,
 } from "lucide-react";
 import { Language, Trip } from "../../types";
@@ -277,8 +276,6 @@ export const PassportModal: React.FC<PassportModalProps> = ({
           return t("passportKindDeparture");
         case "arrival":
           return t("passportKindArrival");
-        case "transit":
-          return t("passportKindTransit");
       }
     },
     [t]
@@ -726,11 +723,7 @@ export const PassportModal: React.FC<PassportModalProps> = ({
                       : undefined;
 
                   const KindIcon =
-                    stamp.kind === "departure"
-                      ? PlaneTakeoff
-                      : stamp.kind === "arrival"
-                        ? PlaneLanding
-                        : ArrowLeftRight;
+                    stamp.kind === "departure" ? PlaneTakeoff : PlaneLanding;
 
                   return (
                     <button

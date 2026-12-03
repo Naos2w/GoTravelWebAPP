@@ -54,32 +54,33 @@ describe("passportStampService", () => {
     expect(extractPassportStamps([], new Date(2026, 0, 1))).toEqual([]);
   });
 
-  it("emits departure and arrival stamps for single-leg outbound and inbound flights", () => {
+  it("emits ONLY foreign arrival and departure stamps for TPE -> CTS outbound + CTS -> TPE inbound (no TPE stamps)", () => {
     const trip = makeTrip({
-      id: "trip-jp",
-      name: "Tokyo Spring",
+      id: "trip-cts",
+      name: "Hokkaido Winter",
+      destination: "Sapporo, Japan",
       flights: [
         {
-          id: "f-jp",
+          id: "f-cts",
           user_id: "u1",
           traveler_name: "Alice",
           outbound: makeSegment({
             airline: "EVA Air",
-            flightNumber: "BR198",
+            flightNumber: "BR116",
             departureAirport: "tpe",
-            arrivalAirport: "nrt",
-            departureTime: "2025-04-01T08:50:00",
-            arrivalTime: "2025-04-01T13:15:00",
+            arrivalAirport: "cts",
+            departureTime: "2025-04-01T09:30:00",
+            arrivalTime: "2025-04-01T14:15:00",
           }),
           inbound: makeSegment({
             airline: "EVA Air",
-            flightNumber: "BR197",
-            departureAirport: "NRT",
+            flightNumber: "BR115",
+            departureAirport: "CTS",
             arrivalAirport: "TPE",
-            departureTime: "2025-04-05T14:15:00",
-            arrivalTime: "2025-04-05T17:05:00",
+            departureTime: "2025-04-05T15:20:00",
+            arrivalTime: "2025-04-05T18:55:00",
           }),
-          price: 15000,
+          price: 18500,
           currency: Currency.TWD,
           cabinClass: "Economy",
           baggage: {
@@ -91,48 +92,50 @@ describe("passportStampService", () => {
     });
 
     const stamps = extractPassportStamps([trip], new Date(2026, 0, 1));
-    expect(stamps).toHaveLength(4);
+    expect(stamps).toHaveLength(2);
 
     expect(stamps.map((s) => `${s.kind}:${s.airportCode}`)).toEqual([
-      "departure:TPE",
-      "arrival:NRT",
-      "departure:NRT",
-      "arrival:TPE",
+      "arrival:CTS",
+      "departure:CTS",
     ]);
+    expect(stamps.some((s) => s.airportCode === "TPE")).toBe(false);
 
     expect(stamps[0]).toMatchObject({
-      kind: "departure",
-      airportCode: "TPE",
-      countryCode: "TW",
-      countryNameZh: "台灣",
-      countryNameEn: "Taiwan",
-      date: "2025-04-01",
-      time: "08:50",
-      flightNumber: "BR198",
-      airline: "EVA Air",
-      tripId: "trip-jp",
-      tripName: "Tokyo Spring",
-      isStamped: true,
-    });
-
-    expect(stamps[1]).toMatchObject({
       kind: "arrival",
-      airportCode: "NRT",
+      airportCode: "CTS",
       countryCode: "JP",
       countryNameZh: "日本",
       countryNameEn: "Japan",
       date: "2025-04-01",
-      time: "13:15",
-      flightNumber: "BR198",
+      time: "14:15",
+      flightNumber: "BR116",
+      airline: "EVA Air",
+      tripId: "trip-cts",
+      tripName: "Hokkaido Winter",
+      isStamped: true,
+    });
+
+    expect(stamps[1]).toMatchObject({
+      kind: "departure",
+      airportCode: "CTS",
+      countryCode: "JP",
+      countryNameZh: "日本",
+      countryNameEn: "Japan",
+      date: "2025-04-05",
+      time: "15:20",
+      flightNumber: "BR115",
+      airline: "EVA Air",
+      tripId: "trip-cts",
+      tripName: "Hokkaido Winter",
       isStamped: true,
     });
   });
 
-  it("emits departure, transit (at layover), and arrival for multi-leg segments without false layover arrivals", () => {
+  it("omits home country and airside layover hubs for TPE -> DXB -> GVA and ZRH -> DXB -> TPE", () => {
     const trip = makeTrip({
       id: "trip-ch",
-      name: "Geneva Winter",
-      destination: "Geneva",
+      name: "Swiss Grand Tour",
+      destination: "Switzerland",
       flights: [
         {
           id: "f-ch",
@@ -164,6 +167,32 @@ describe("passportStampService", () => {
               }),
             ],
           }),
+          inbound: makeSegment({
+            airline: "Emirates",
+            flightNumber: "EK088 / EK366",
+            departureAirport: "ZRH",
+            arrivalAirport: "TPE",
+            departureTime: "2025-12-10T14:35:00",
+            arrivalTime: "2025-12-11T14:40:00",
+            segments: [
+              makeSegment({
+                airline: "Emirates",
+                flightNumber: "EK088",
+                departureAirport: "ZRH",
+                arrivalAirport: "DXB",
+                departureTime: "2025-12-10T14:35:00",
+                arrivalTime: "2025-12-10T23:45:00",
+              }),
+              makeSegment({
+                airline: "Emirates",
+                flightNumber: "EK366",
+                departureAirport: "DXB",
+                arrivalAirport: "TPE",
+                departureTime: "2025-12-11T03:40:00",
+                arrivalTime: "2025-12-11T14:40:00",
+              }),
+            ],
+          }),
           price: 42000,
           currency: Currency.TWD,
           cabinClass: "Economy",
@@ -176,19 +205,167 @@ describe("passportStampService", () => {
     });
 
     const stamps = extractPassportStamps([trip], new Date(2026, 0, 1));
-    expect(stamps).toHaveLength(3);
+    expect(stamps).toHaveLength(2);
 
-    expect(stamps.map((s) => ({ kind: s.kind, airport: s.airportCode, country: s.countryCode }))).toEqual([
-      { kind: "departure", airport: "TPE", country: "TW" },
-      { kind: "transit", airport: "DXB", country: "AE" },
-      { kind: "arrival", airport: "GVA", country: "CH" },
+    expect(
+      stamps.map((s) => ({
+        kind: s.kind,
+        airport: s.airportCode,
+        country: s.countryCode,
+        flightNumber: s.flightNumber,
+      }))
+    ).toEqual([
+      { kind: "arrival", airport: "GVA", country: "CH", flightNumber: "EK089" },
+      { kind: "departure", airport: "ZRH", country: "CH", flightNumber: "EK088" },
     ]);
 
-    expect(stamps[1].inkTone).toBe("indigo");
-    expect(stamps[1].countryNameZh).toBe("阿聯酋");
+    expect(stamps.some((s) => s.airportCode === "TPE" || s.airportCode === "DXB")).toBe(false);
+    expect(stamps[0].countryNameZh).toBe("瑞士");
   });
 
-  it("gates isStamped by comparing flight date/time against now and sorts chronologically", () => {
+  it("emits 0 stamps for domestic flights (TPE -> KHH and HND -> CTS)", () => {
+    const domesticTaiwan = makeTrip({
+      id: "trip-tw-domestic",
+      name: "Kaohsiung Weekend",
+      flights: [
+        {
+          id: "f-tw",
+          user_id: "u1",
+          traveler_name: "Alice",
+          outbound: makeSegment({
+            flightNumber: "AE331",
+            departureAirport: "TPE",
+            arrivalAirport: "KHH",
+            departureTime: "2025-05-01T08:00:00",
+            arrivalTime: "2025-05-01T09:05:00",
+          }),
+          inbound: makeSegment({
+            flightNumber: "AE332",
+            departureAirport: "KHH",
+            arrivalAirport: "TPE",
+            departureTime: "2025-05-03T18:00:00",
+            arrivalTime: "2025-05-03T19:05:00",
+          }),
+          price: 4000,
+          currency: Currency.TWD,
+          cabinClass: "Economy",
+          baggage: {
+            carryOn: { count: 1, weight: "7kg" },
+            checked: { count: 1, weight: "20kg" },
+          },
+        },
+      ],
+    });
+
+    const domesticJapan = makeTrip({
+      id: "trip-jp-domestic",
+      name: "Tokyo to Sapporo",
+      flights: [
+        {
+          id: "f-jp-dom",
+          user_id: "u1",
+          traveler_name: "Alice",
+          outbound: makeSegment({
+            airline: "ANA",
+            flightNumber: "NH051",
+            departureAirport: "HND",
+            arrivalAirport: "CTS",
+            departureTime: "2025-06-10T07:00:00",
+            arrivalTime: "2025-06-10T08:35:00",
+          }),
+          inbound: makeSegment({
+            airline: "ANA",
+            flightNumber: "NH054",
+            departureAirport: "CTS",
+            arrivalAirport: "HND",
+            departureTime: "2025-06-12T10:30:00",
+            arrivalTime: "2025-06-12T12:10:00",
+          }),
+          price: 9000,
+          currency: Currency.TWD,
+          cabinClass: "Economy",
+          baggage: {
+            carryOn: { count: 1, weight: "7kg" },
+            checked: { count: 1, weight: "20kg" },
+          },
+        },
+      ],
+    });
+
+    expect(extractPassportStamps([domesticTaiwan, domesticJapan], new Date(2026, 0, 1))).toEqual([]);
+  });
+
+  it("falls back to inbound destination for homeCountry when outbound is absent, and handles onward foreign inbound", () => {
+    const inboundOnlyTrip = makeTrip({
+      id: "trip-inbound-only",
+      flights: [
+        {
+          id: "f-in-only",
+          user_id: "u1",
+          traveler_name: "Alice",
+          outbound: undefined as unknown as FlightSegment,
+          inbound: makeSegment({
+            flightNumber: "BR115",
+            departureAirport: "CTS",
+            arrivalAirport: "TPE",
+            departureTime: "2025-07-05T15:20:00",
+            arrivalTime: "2025-07-05T18:55:00",
+          }),
+          price: 10000,
+          currency: Currency.TWD,
+          cabinClass: "Economy",
+          baggage: {
+            carryOn: { count: 1, weight: "7kg" },
+            checked: { count: 1, weight: "23kg" },
+          },
+        },
+      ],
+    });
+
+    const inboundOnlyStamps = extractPassportStamps([inboundOnlyTrip], new Date(2026, 0, 1));
+    expect(inboundOnlyStamps.map((s) => `${s.kind}:${s.airportCode}`)).toEqual(["departure:CTS"]);
+
+    const onwardForeignTrip = makeTrip({
+      id: "trip-onward",
+      flights: [
+        {
+          id: "f-onward",
+          user_id: "u1",
+          traveler_name: "Alice",
+          outbound: makeSegment({
+            flightNumber: "EK367",
+            departureAirport: "TPE",
+            arrivalAirport: "ZRH",
+            departureTime: "2025-08-01T08:00:00",
+            arrivalTime: "2025-08-01T19:00:00",
+          }),
+          inbound: makeSegment({
+            flightNumber: "LX318",
+            departureAirport: "ZRH",
+            arrivalAirport: "LHR",
+            departureTime: "2025-08-05T10:00:00",
+            arrivalTime: "2025-08-05T10:50:00",
+          }),
+          price: 38000,
+          currency: Currency.TWD,
+          cabinClass: "Economy",
+          baggage: {
+            carryOn: { count: 1, weight: "7kg" },
+            checked: { count: 1, weight: "23kg" },
+          },
+        },
+      ],
+    });
+
+    const onwardStamps = extractPassportStamps([onwardForeignTrip], new Date(2026, 0, 1));
+    expect(onwardStamps.map((s) => `${s.kind}:${s.airportCode}`)).toEqual([
+      "arrival:ZRH",
+      "departure:ZRH",
+      "arrival:LHR",
+    ]);
+  });
+
+  it("gates isStamped by comparing arrival/departure time against now and sorts chronologically", () => {
     const pastTrip = makeTrip({
       id: "trip-past",
       name: "Seoul 2025",
@@ -230,6 +407,13 @@ describe("passportStampService", () => {
             departureTime: "2027-06-15T09:00:00",
             arrivalTime: "2027-06-15T16:30:00",
           }),
+          inbound: makeSegment({
+            flightNumber: "BR068",
+            departureAirport: "LHR",
+            arrivalAirport: "TPE",
+            departureTime: "2027-06-22T21:00:00",
+            arrivalTime: "2027-06-23T18:00:00",
+          }),
           price: 48000,
           currency: Currency.TWD,
           cabinClass: "Economy",
@@ -256,6 +440,13 @@ describe("passportStampService", () => {
             departureTime: "2026-05-01T08:00:00",
             arrivalTime: "2026-05-01T11:40:00",
           }),
+          inbound: makeSegment({
+            flightNumber: "JX821",
+            departureAirport: "KIX",
+            arrivalAirport: "TPE",
+            departureTime: "2026-05-01T08:30:00",
+            arrivalTime: "2026-05-01T10:30:00",
+          }),
           price: 14000,
           currency: Currency.TWD,
           cabinClass: "Economy",
@@ -267,17 +458,16 @@ describe("passportStampService", () => {
       ],
     });
 
-    // now = 2026-05-01 09:00 local -> cutoff departure (08:00) is stamped, arrival (11:40) is scheduled
+    // now = 2026-05-01 09:00 local -> 08:30 departure is stamped, 11:40 arrival and 2027 flights are scheduled
     const now = new Date(2026, 4, 1, 9, 0, 0);
     const stamps = extractPassportStamps([futureTrip, cutoffTrip, pastTrip], now);
 
-    expect(stamps.map((s) => `${s.tripId}:${s.kind}:${s.isStamped}`)).toEqual([
-      "trip-past:departure:true",
-      "trip-past:arrival:true",
-      "trip-cutoff:departure:true",
-      "trip-cutoff:arrival:false",
-      "trip-future:departure:false",
-      "trip-future:arrival:false",
+    expect(stamps.map((s) => `${s.tripId}:${s.kind}:${s.airportCode}:${s.isStamped}`)).toEqual([
+      "trip-past:arrival:ICN:true",
+      "trip-cutoff:departure:KIX:true",
+      "trip-cutoff:arrival:KIX:false",
+      "trip-future:arrival:LHR:false",
+      "trip-future:departure:LHR:false",
     ]);
   });
 
@@ -307,6 +497,12 @@ describe("passportStampService", () => {
               }),
             ],
           }),
+          inbound: makeSegment({
+            departureAirport: "GVA",
+            arrivalAirport: "TPE",
+            departureTime: "2025-02-10T10:00:00",
+            arrivalTime: "2025-02-11T08:00:00",
+          }),
           price: 35000,
           currency: Currency.TWD,
           cabinClass: "Economy",
@@ -323,7 +519,7 @@ describe("passportStampService", () => {
     const secondRun = extractPassportStamps([trip], now);
 
     expect(firstRun).toEqual(secondRun);
-    expect(firstRun).toHaveLength(3);
+    expect(firstRun).toHaveLength(2);
 
     for (const stamp of firstRun) {
       expect(["rect", "oval", "round", "oct"]).toContain(stamp.shape);
@@ -332,10 +528,8 @@ describe("passportStampService", () => {
 
       if (stamp.kind === "departure") {
         expect(["blue", "indigo"]).toContain(stamp.inkTone);
-      } else if (stamp.kind === "arrival") {
-        expect(["green", "red"]).toContain(stamp.inkTone);
       } else {
-        expect(stamp.inkTone).toBe("indigo");
+        expect(["green", "red"]).toContain(stamp.inkTone);
       }
     }
   });
