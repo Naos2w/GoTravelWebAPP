@@ -1,7 +1,8 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { PassportModal } from "../../src/features/trips/PassportModal";
+import { clearManuallyStampedIds, getManuallyStampedIds } from "../../src/features/trips/services/passportStampService";
 import { LocalizationProvider } from "../../src/shared/contexts/LocalizationContext";
 import { Currency, Trip } from "../../src/types";
 
@@ -188,7 +189,11 @@ const domesticOnlyTrips: Trip[] = [
 ];
 
 describe("PassportModal Smoke Tests", () => {
-  it("renders real-world foreign arrival/departure stamps via document.body portal without home or layover stamps", () => {
+  beforeEach(() => {
+    clearManuallyStampedIds();
+  });
+
+  it("renders deduplicated ready and scheduled stamps via document.body portal without home-country stamps", () => {
     render(
       <LocalizationProvider>
         <PassportModal
@@ -205,30 +210,75 @@ describe("PassportModal Smoke Tests", () => {
     expect(modal.parentElement).toBe(document.body);
     expect(modal.className).toContain("z-[9999]");
 
-    // Summary pills reflect 2 stamped entries (GVA arrival, ZRH departure) across 1 foreign country (CH)
-    expect(screen.getByTestId("passport-summary-stamped")).toHaveTextContent("2 枚已蓋章");
-    expect(screen.getByTestId("passport-summary-countries")).toHaveTextContent("1 國");
+    // Initially 0 stamped, 3 ready (DXB, GVA, ZRH), 1 scheduled (CTS)
+    expect(screen.getByTestId("passport-summary-stamped")).toHaveTextContent("0 枚已蓋章");
+    expect(screen.getByTestId("passport-summary-ready")).toHaveTextContent("3 枚待蓋章");
+    expect(screen.getByTestId("passport-summary-countries")).toHaveTextContent("0 國");
 
-    // 2 past stamps (GVA arrival, ZRH departure) + 2 future scheduled stamps (CTS arrival, CTS departure)
-    const allStampButtons = modal.querySelectorAll("[data-stamped]");
-    const stampedButtons = modal.querySelectorAll('[data-stamped="true"]');
-    const scheduledButtons = modal.querySelectorAll('[data-stamped="false"]');
-    expect(allStampButtons).toHaveLength(4);
-    expect(stampedButtons).toHaveLength(2);
-    expect(scheduledButtons).toHaveLength(2);
+    expect(modal.querySelectorAll('[data-stamp-status="ready"]')).toHaveLength(3);
+    expect(modal.querySelectorAll('[data-stamp-status="scheduled"]')).toHaveLength(1);
+    expect(modal.querySelectorAll('[data-stamp-status="stamped"]')).toHaveLength(0);
 
-    // Home airport (TPE) and airside layover (DXB) must never appear
+    // Home airport (TPE) must never appear
     expect(modal).not.toHaveTextContent("TPE");
-    expect(modal).not.toHaveTextContent("DXB");
 
-    // Verify kind labels & scheduled label
-    expect(modal).toHaveTextContent("ARRIVAL · 入境");
-    expect(modal).toHaveTextContent("DEPARTURE · 出境");
-    expect(modal).toHaveTextContent("SCHEDULED · 待蓋章");
+    // Ready stamps show Tap to Stamp CTA; future CTS shows unlock date
+    expect(screen.getByTestId("stamp-action-DXB")).toHaveTextContent("點此蓋章");
+    expect(screen.getByTestId("stamp-action-GVA")).toHaveTextContent("點此蓋章");
+    expect(screen.getByTestId("stamp-action-ZRH")).toHaveTextContent("點此蓋章");
+    expect(modal).toHaveTextContent("待起飛 · 2027-04-02 解鎖");
     expect(screen.getByTestId("passport-page-indicator")).toHaveTextContent("PAGE 01 / 01");
   });
 
-  it("filters stamps accurately via Stamped and Scheduled tabs", () => {
+  it("stamps a ready card on click, persists to localStorage, plays tactile transition, and navigates on second click", () => {
+    const onSelectTrip = vi.fn();
+    const onClose = vi.fn();
+    const onStampsChange = vi.fn();
+
+    render(
+      <LocalizationProvider>
+        <PassportModal
+          isOpen
+          onClose={onClose}
+          trips={mixedTrips}
+          language="zh"
+          onSelectTrip={onSelectTrip}
+          onStampsChange={onStampsChange}
+          now={REFERENCE_NOW}
+        />
+      </LocalizationProvider>
+    );
+
+    const gvaCard = screen.getByTestId("passport-stamp-trip-swiss-2025-GVA");
+    expect(gvaCard).toHaveAttribute("data-stamp-status", "ready");
+    expect(gvaCard).toHaveAttribute("data-stamped", "false");
+
+    // First click stamps the ready card and stays inside PassportModal
+    fireEvent.click(gvaCard);
+
+    expect(gvaCard).toHaveAttribute("data-stamp-status", "stamped");
+    expect(gvaCard).toHaveAttribute("data-stamped", "true");
+    expect(gvaCard).toHaveTextContent("ARRIVAL · 入境");
+    expect(screen.queryByTestId("stamp-action-GVA")).not.toBeInTheDocument();
+
+    // Persisted in localStorage and notified parent
+    expect(getManuallyStampedIds().has("trip-swiss-2025-GVA")).toBe(true);
+    expect(onStampsChange).toHaveBeenCalledTimes(1);
+    expect(onSelectTrip).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Summary pills updated immediately
+    expect(screen.getByTestId("passport-summary-stamped")).toHaveTextContent("1 枚已蓋章");
+    expect(screen.getByTestId("passport-summary-ready")).toHaveTextContent("2 枚待蓋章");
+    expect(screen.getByTestId("passport-summary-countries")).toHaveTextContent("1 國");
+
+    // Second click on the stamped card navigates to the trip and closes modal
+    fireEvent.click(gvaCard);
+    expect(onSelectTrip).toHaveBeenCalledWith("trip-swiss-2025");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("filters stamps accurately via Ready, Stamped, and Scheduled tabs", () => {
     render(
       <LocalizationProvider>
         <PassportModal
@@ -241,22 +291,30 @@ describe("PassportModal Smoke Tests", () => {
       </LocalizationProvider>
     );
 
+    // Stamp DXB first so all 3 states exist simultaneously
+    fireEvent.click(screen.getByTestId("passport-stamp-trip-swiss-2025-DXB"));
+
     const modal = screen.getByTestId("passport-modal");
 
-    // Switch to 已蓋章
-    fireEvent.click(screen.getByTestId("passport-filter-stamped"));
-    expect(modal.querySelectorAll('[data-stamped="true"]')).toHaveLength(2);
-    expect(modal.querySelectorAll('[data-stamped="false"]')).toHaveLength(0);
+    // Switch to 待蓋章 (ready)
+    fireEvent.click(screen.getByTestId("passport-filter-ready"));
+    expect(modal.querySelectorAll('[data-stamp-status="ready"]')).toHaveLength(2);
     expect(modal).toHaveTextContent("GVA");
     expect(modal).toHaveTextContent("ZRH");
+    expect(modal).not.toHaveTextContent("DXB");
     expect(modal).not.toHaveTextContent("CTS");
 
-    // Switch to 待起飛
-    fireEvent.click(screen.getByTestId("passport-filter-scheduled"));
-    expect(modal.querySelectorAll('[data-stamped="true"]')).toHaveLength(0);
-    expect(modal.querySelectorAll('[data-stamped="false"]')).toHaveLength(2);
-    expect(modal).toHaveTextContent("CTS");
+    // Switch to 已蓋章 (stamped)
+    fireEvent.click(screen.getByTestId("passport-filter-stamped"));
+    expect(modal.querySelectorAll('[data-stamp-status="stamped"]')).toHaveLength(1);
+    expect(modal).toHaveTextContent("DXB");
     expect(modal).not.toHaveTextContent("GVA");
+
+    // Switch to 待起飛 (scheduled)
+    fireEvent.click(screen.getByTestId("passport-filter-scheduled"));
+    expect(modal.querySelectorAll('[data-stamp-status="scheduled"]')).toHaveLength(1);
+    expect(modal).toHaveTextContent("CTS");
+    expect(modal).not.toHaveTextContent("DXB");
 
     // Back to 全部
     fireEvent.click(screen.getByTestId("passport-filter-all"));
@@ -298,7 +356,7 @@ describe("PassportModal Smoke Tests", () => {
     expect(screen.getByTestId("passport-export-png-btn")).toBeDisabled();
   });
 
-  it("invokes onSelectTrip and onClose when clicking a stamp, and closes on Escape", () => {
+  it("navigates on clicking a scheduled stamp and closes on Escape", () => {
     const onSelectTrip = vi.fn();
     const onClose = vi.fn();
 
@@ -315,12 +373,11 @@ describe("PassportModal Smoke Tests", () => {
       </LocalizationProvider>
     );
 
-    const modal = screen.getByTestId("passport-modal");
-    const firstStamp = modal.querySelector("[data-stamped]") as HTMLElement;
-    expect(firstStamp).not.toBeNull();
+    const ctsCard = screen.getByTestId("passport-stamp-trip-hokkaido-2027-CTS");
+    expect(ctsCard).toHaveAttribute("data-stamp-status", "scheduled");
 
-    fireEvent.click(firstStamp);
-    expect(onSelectTrip).toHaveBeenCalledWith("trip-swiss-2025");
+    fireEvent.click(ctsCard);
+    expect(onSelectTrip).toHaveBeenCalledWith("trip-hokkaido-2027");
     expect(onClose).toHaveBeenCalledTimes(1);
 
     fireEvent.keyDown(document, { key: "Escape" });

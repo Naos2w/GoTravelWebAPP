@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  ArrowRightLeft,
   BookMarked,
   Check,
   ChevronLeft,
@@ -9,6 +10,7 @@ import {
   Download,
   PlaneLanding,
   PlaneTakeoff,
+  Stamp,
   X,
 } from "lucide-react";
 import { Language, Trip } from "../../types";
@@ -17,6 +19,8 @@ import { InfoTip } from "../../shared/components/InfoTip";
 import { CountryFlag } from "../../shared/components/CountryFlag";
 import {
   extractPassportStamps,
+  getManuallyStampedIds,
+  markStampAsStamped,
   PassportStamp,
 } from "./services/passportStampService";
 
@@ -26,13 +30,15 @@ export interface PassportModalProps {
   trips: Trip[];
   language: Language;
   onSelectTrip?: (tripId: string) => void;
+  onStampsChange?: () => void;
   /** Optional reference date for deterministic stamp status evaluation in tests. */
   now?: Date;
 }
 
-type StampFilter = "all" | "stamped" | "scheduled";
+type StampFilter = "all" | "ready" | "stamped" | "scheduled";
 
 const STAMPS_PER_PAGE = 6;
+const STAMP_ANIMATION_DURATION_MS = 650;
 
 interface InkStyleTokens {
   text: string;
@@ -82,6 +88,45 @@ const INK_STYLES: Record<string, InkStyleTokens> = {
     canvasDark: "#8B8EC0",
   },
 };
+
+const STAMP_KEYFRAMES_CSS = `
+@keyframes passport-stamp-slam {
+  0% {
+    opacity: 0.25;
+    transform: scale(1.55) translateY(-10px) rotate(var(--stamp-tilt-start, -9deg));
+  }
+  62% {
+    opacity: 1;
+    transform: scale(0.96) translateY(0) rotate(var(--stamp-rot, 0deg));
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0) rotate(var(--stamp-rot, 0deg));
+  }
+}
+@keyframes passport-ink-ripple {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.88);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+}
+.passport-stamp-slam {
+  animation: passport-stamp-slam 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.passport-ink-ripple {
+  animation: passport-ink-ripple 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .passport-stamp-slam,
+  .passport-ink-ripple {
+    animation: none !important;
+  }
+}
+`;
 
 function getInkTokens(tone: string): InkStyleTokens {
   const normalized = tone.replace(/^ns-/, "");
@@ -160,49 +205,71 @@ export const PassportModal: React.FC<PassportModalProps> = ({
   trips,
   language,
   onSelectTrip,
+  onStampsChange,
   now,
 }) => {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<StampFilter>("all");
   const [currentPage, setCurrentPage] = useState(0);
   const [exportSaved, setExportSaved] = useState(false);
+  const [stampedIds, setStampedIds] = useState<Set<string>>(() =>
+    getManuallyStampedIds()
+  );
+  const [justStampedId, setJustStampedId] = useState<string | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] =
     useState<boolean>(readReducedMotion);
 
   const exportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stampAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Sync manually stamped IDs from localStorage whenever the modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setStampedIds(getManuallyStampedIds());
+      setJustStampedId(null);
+    }
+  }, [isOpen]);
 
   const stamps = useMemo(
-    () => extractPassportStamps(trips, now),
-    [trips, now]
+    () => extractPassportStamps(trips, now, stampedIds),
+    [trips, now, stampedIds]
   );
 
-  const { stampedCount, scheduledCount, stampedCountriesCount } = useMemo(() => {
-    let stamped = 0;
-    let scheduled = 0;
-    const countrySet = new Set<string>();
-    for (const stamp of stamps) {
-      if (stamp.isStamped) {
-        stamped += 1;
-        if (stamp.countryCode && stamp.countryCode !== "XX") {
-          countrySet.add(stamp.countryCode);
+  const { stampedCount, readyCount, scheduledCount, stampedCountriesCount } =
+    useMemo(() => {
+      let stamped = 0;
+      let ready = 0;
+      let scheduled = 0;
+      const countrySet = new Set<string>();
+      for (const stamp of stamps) {
+        if (stamp.status === "stamped") {
+          stamped += 1;
+          if (stamp.countryCode && stamp.countryCode !== "XX") {
+            countrySet.add(stamp.countryCode);
+          }
+        } else if (stamp.status === "ready") {
+          ready += 1;
+        } else {
+          scheduled += 1;
         }
-      } else {
-        scheduled += 1;
       }
-    }
-    return {
-      stampedCount: stamped,
-      scheduledCount: scheduled,
-      stampedCountriesCount: countrySet.size,
-    };
-  }, [stamps]);
+      return {
+        stampedCount: stamped,
+        readyCount: ready,
+        scheduledCount: scheduled,
+        stampedCountriesCount: countrySet.size,
+      };
+    }, [stamps]);
 
   const filteredStamps = useMemo(() => {
+    if (filter === "ready") {
+      return stamps.filter((s) => s.status === "ready");
+    }
     if (filter === "stamped") {
-      return stamps.filter((s) => s.isStamped);
+      return stamps.filter((s) => s.status === "stamped");
     }
     if (filter === "scheduled") {
-      return stamps.filter((s) => !s.isStamped);
+      return stamps.filter((s) => s.status === "scheduled");
     }
     return stamps;
   }, [stamps, filter]);
@@ -266,6 +333,9 @@ export const PassportModal: React.FC<PassportModalProps> = ({
       if (exportTimerRef.current) {
         clearTimeout(exportTimerRef.current);
       }
+      if (stampAnimTimerRef.current) {
+        clearTimeout(stampAnimTimerRef.current);
+      }
     };
   }, []);
 
@@ -274,7 +344,10 @@ export const PassportModal: React.FC<PassportModalProps> = ({
       switch (kind) {
         case "departure":
           return t("passportKindDeparture");
+        case "transit":
+          return t("passportKindTransit");
         case "arrival":
+        default:
           return t("passportKindArrival");
       }
     },
@@ -283,10 +356,26 @@ export const PassportModal: React.FC<PassportModalProps> = ({
 
   const handleStampClick = useCallback(
     (stamp: PassportStamp) => {
+      if (stamp.status === "ready") {
+        const updated = markStampAsStamped(stamp.id);
+        setStampedIds(updated);
+        onStampsChange?.();
+        if (!prefersReducedMotion) {
+          setJustStampedId(stamp.id);
+          if (stampAnimTimerRef.current) {
+            clearTimeout(stampAnimTimerRef.current);
+          }
+          stampAnimTimerRef.current = setTimeout(() => {
+            setJustStampedId(null);
+          }, STAMP_ANIMATION_DURATION_MS);
+        }
+        return;
+      }
+
       onSelectTrip?.(stamp.tripId);
       onClose();
     },
-    [onSelectTrip, onClose]
+    [onSelectTrip, onClose, onStampsChange, prefersReducedMotion]
   );
 
   const handleExportPagePng = useCallback(() => {
@@ -310,6 +399,7 @@ export const PassportModal: React.FC<PassportModalProps> = ({
       : "rgba(26,29,35,0.045)";
     const ink = isDark ? "#ECEFF4" : "#1A1D23";
     const muted = isDark ? "#8B93A1" : "#68707D";
+    const amber = isDark ? "#CFA06E" : "#B57B45";
 
     // Canvas backdrop
     ctx.fillStyle = bg;
@@ -389,15 +479,18 @@ export const PassportModal: React.FC<PassportModalProps> = ({
       const cy = gridY + row * (cellH + gapY) + cellH / 2;
 
       const tokens = getInkTokens(stamp.inkTone);
-      const stampColor = stamp.isStamped
-        ? isDark
-          ? tokens.canvasDark
-          : tokens.canvasLight
-        : muted;
+      const stampColor =
+        stamp.status === "stamped"
+          ? isDark
+            ? tokens.canvasDark
+            : tokens.canvasLight
+          : stamp.status === "ready"
+            ? amber
+            : muted;
 
       ctx.save();
       ctx.translate(cx, cy);
-      if (stamp.isStamped && stamp.rotationDeg) {
+      if (stamp.status === "stamped" && stamp.rotationDeg) {
         ctx.rotate((stamp.rotationDeg * Math.PI) / 180);
       }
 
@@ -406,17 +499,18 @@ export const PassportModal: React.FC<PassportModalProps> = ({
       const sx = -sw / 2;
       const sy = -sh / 2;
 
-      ctx.globalAlpha = stamp.isStamped ? 1 : 0.65;
+      ctx.globalAlpha =
+        stamp.status === "stamped" ? 1 : stamp.status === "ready" ? 0.9 : 0.65;
 
       // Outer border
       ctx.strokeStyle = stampColor;
-      ctx.lineWidth = stamp.isStamped ? 3 : 2;
-      ctx.setLineDash(stamp.isStamped ? [] : [8, 6]);
+      ctx.lineWidth = stamp.status === "stamped" ? 3 : 2;
+      ctx.setLineDash(stamp.status === "stamped" ? [] : [8, 6]);
       traceShapePath(ctx, stamp.shape, sx, sy, sw, sh);
       ctx.stroke();
 
       // Inner double border for stamped entries
-      if (stamp.isStamped) {
+      if (stamp.status === "stamped") {
         ctx.lineWidth = 1.25;
         ctx.globalAlpha = 0.65;
         traceShapePath(ctx, stamp.shape, sx + 7, sy + 7, sw - 14, sh - 14);
@@ -440,17 +534,19 @@ export const PassportModal: React.FC<PassportModalProps> = ({
         sw - 36
       );
 
-      // Kind / Scheduled tag
+      // Kind / Ready / Scheduled tag
+      const statusTag =
+        stamp.status === "stamped"
+          ? getKindLabel(stamp.kind)
+          : stamp.status === "ready"
+            ? t("passportTapToStamp")
+            : t("passportScheduledUnlock").replace(
+                "{date}",
+                stamp.unlockDate || stamp.date
+              );
       ctx.font =
         '700 12px "JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
-      ctx.fillText(
-        stamp.isStamped
-          ? getKindLabel(stamp.kind)
-          : t("passportScheduledBadge"),
-        0,
-        sy + 60,
-        sw - 36
-      );
+      ctx.fillText(statusTag, 0, sy + 60, sw - 36);
 
       // Airport IATA code
       ctx.font =
@@ -458,11 +554,14 @@ export const PassportModal: React.FC<PassportModalProps> = ({
       ctx.fillText(stamp.airportCode, 0, sy + sh * 0.52, sw - 36);
 
       // Date & flight number
-      ctx.font =
-        '700 16px "JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
-      const meta = stamp.flightNumber
-        ? `${stamp.date}  ·  ${stamp.flightNumber}`
+      const dateDisplay = stamp.endDate
+        ? `${stamp.date} – ${stamp.endDate}`
         : stamp.date;
+      ctx.font =
+        '700 15px "JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
+      const meta = stamp.flightNumber
+        ? `${dateDisplay}  ·  ${stamp.flightNumber}`
+        : dateDisplay;
       ctx.fillText(meta, 0, sy + sh - 52, sw - 36);
 
       // Trip name
@@ -534,6 +633,7 @@ export const PassportModal: React.FC<PassportModalProps> = ({
       }}
       className="fixed inset-0 z-[9999] bg-[#F5F6F8]/90 dark:bg-[#0B0D11]/88 backdrop-blur-2xl flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
     >
+      <style>{STAMP_KEYFRAMES_CSS}</style>
       <div
         className="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-[28px] bg-white/95 dark:bg-[#14171F]/95 border border-black/[0.08] dark:border-white/[0.12] shadow-ios-xl overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
@@ -603,6 +703,17 @@ export const PassportModal: React.FC<PassportModalProps> = ({
                   String(stampedCount)
                 )}
               </span>
+              {readyCount > 0 && (
+                <span
+                  data-testid="passport-summary-ready"
+                  className="h-7 px-3 rounded-full bg-ns-amber/12 text-ns-amber border border-ns-amber/25 text-xs font-bold inline-flex items-center whitespace-nowrap shrink-0 tabular-nums"
+                >
+                  {t("passportReadyCount").replace(
+                    "{count}",
+                    String(readyCount)
+                  )}
+                </span>
+              )}
               <span
                 data-testid="passport-summary-countries"
                 className="h-7 px-3 rounded-full bg-ns-green/10 text-ns-green border border-ns-green/20 text-xs font-bold inline-flex items-center whitespace-nowrap shrink-0 tabular-nums"
@@ -625,6 +736,11 @@ export const PassportModal: React.FC<PassportModalProps> = ({
                     id: "all",
                     label: t("passportFilterAll"),
                     count: stamps.length,
+                  },
+                  {
+                    id: "ready",
+                    label: t("passportFilterReady"),
+                    count: readyCount,
                   },
                   {
                     id: "stamped",
@@ -717,47 +833,94 @@ export const PassportModal: React.FC<PassportModalProps> = ({
                       ? stamp.countryNameZh
                       : stamp.countryNameEn;
                   const kindLabel = getKindLabel(stamp.kind);
-                  const rotationStyle =
-                    stamp.isStamped && !prefersReducedMotion
-                      ? { transform: `rotate(${stamp.rotationDeg}deg)` }
-                      : undefined;
+                  const isStamped = stamp.status === "stamped";
+                  const isReady = stamp.status === "ready";
+                  const isScheduled = stamp.status === "scheduled";
+                  const isJustStamped =
+                    isStamped && justStampedId === stamp.id && !prefersReducedMotion;
+
+                  const frameStyle: React.CSSProperties | undefined = isStamped
+                    ? isJustStamped
+                      ? ({
+                          "--stamp-rot": `${stamp.rotationDeg}deg`,
+                          "--stamp-tilt-start": `${stamp.rotationDeg - 7}deg`,
+                        } as React.CSSProperties)
+                      : !prefersReducedMotion
+                        ? { transform: `rotate(${stamp.rotationDeg}deg)` }
+                        : undefined
+                    : undefined;
 
                   const KindIcon =
-                    stamp.kind === "departure" ? PlaneTakeoff : PlaneLanding;
+                    stamp.kind === "departure"
+                      ? PlaneTakeoff
+                      : stamp.kind === "transit"
+                        ? ArrowRightLeft
+                        : PlaneLanding;
+
+                  const scheduledLabel = t("passportScheduledUnlock").replace(
+                    "{date}",
+                    stamp.unlockDate || stamp.date
+                  );
+
+                  const frameStateClasses = isStamped
+                    ? `border-2 ${ink.border} ${ink.surface} ${ink.text}`
+                    : isReady
+                      ? "border-2 border-dashed border-ns-amber/55 dark:border-ns-amber/50 bg-ns-amber/[0.05] dark:bg-ns-amber/[0.08] text-[#1A1D23] dark:text-[#ECEFF4] group-hover:border-ns-amber/85"
+                      : "border-2 border-dashed border-black/[0.14] dark:border-white/[0.14] bg-[#F0F2F5]/65 dark:bg-[#1B1F2A]/55 text-[#68707D] dark:text-[#8B93A1] opacity-75 group-hover:opacity-95";
+
+                  const innerStateClasses = isStamped
+                    ? `border ${ink.innerBorder}`
+                    : isReady
+                      ? "border border-dashed border-ns-amber/30 dark:border-ns-amber/25"
+                      : "border border-dashed border-black/[0.08] dark:border-white/[0.08]";
+
+                  const dateDisplay = stamp.endDate
+                    ? `${stamp.date} – ${stamp.endDate}`
+                    : `${stamp.date}${stamp.time ? ` ${stamp.time}` : ""}`;
 
                   return (
                     <button
                       key={stamp.id}
                       type="button"
                       data-testid={`passport-stamp-${stamp.id}`}
-                      data-stamped={stamp.isStamped ? "true" : "false"}
+                      data-stamped={isStamped ? "true" : "false"}
+                      data-stamp-status={stamp.status}
                       data-stamp-kind={stamp.kind}
                       data-stamp-shape={stamp.shape}
+                      title={
+                        isReady
+                          ? t("passportTapToStamp")
+                          : isScheduled
+                            ? scheduledLabel
+                            : stamp.tripName
+                      }
                       onClick={() => handleStampClick(stamp)}
                       className="group relative text-left transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ns-blue/40 rounded-2xl"
                     >
+                      {/* Subtle Nordic Slate ink ring ripple upon stamping */}
+                      {isJustStamped && (
+                        <span
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute inset-0 border-2 ${ink.border} ${shapeClasses.outer} passport-ink-ripple`}
+                        />
+                      )}
+
                       {/* Tilted visual stamp frame (isolated so button hover/active scale composes cleanly) */}
                       <div
-                        style={rotationStyle}
+                        style={frameStyle}
                         className={`h-full w-full p-1.5 transition-opacity duration-200 ${
                           shapeClasses.outer
-                        } ${
-                          stamp.isStamped
-                            ? `border-2 ${ink.border} ${ink.surface} ${ink.text}`
-                            : "border-2 border-dashed border-black/[0.16] dark:border-white/[0.16] bg-[#F0F2F5]/65 dark:bg-[#1B1F2A]/55 text-[#68707D] dark:text-[#8B93A1] opacity-75 group-hover:opacity-95"
+                        } ${frameStateClasses} ${
+                          isJustStamped ? "passport-stamp-slam" : ""
                         }`}
                       >
                         {/* Inner double border for stamped entries */}
                         <div
                           className={`h-full w-full p-3.5 flex flex-col justify-between gap-2.5 ${
                             shapeClasses.inner
-                          } ${
-                            stamp.isStamped
-                              ? `border ${ink.innerBorder}`
-                              : "border border-dashed border-black/[0.08] dark:border-white/[0.08]"
-                          }`}
+                          } ${innerStateClasses}`}
                         >
-                          {/* Top: Country Flag + Name + Kind Badge */}
+                          {/* Top: Country Flag + Name + Status/Kind Badge */}
                           <div className="flex items-center justify-between gap-2 min-w-0">
                             <div className="flex items-center gap-1.5 min-w-0">
                               <CountryFlag
@@ -769,25 +932,28 @@ export const PassportModal: React.FC<PassportModalProps> = ({
                                 {countryName}
                               </span>
                             </div>
-                            <span
-                              className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
-                                stamp.isStamped
-                                  ? ink.badgeBg
-                                  : "bg-black/[0.05] dark:bg-white/[0.08] text-[#68707D] dark:text-[#8B93A1] border-black/[0.08] dark:border-white/[0.10]"
-                              }`}
-                            >
-                              {stamp.isStamped ? (
-                                <>
-                                  <KindIcon size={10} className="shrink-0" />
-                                  <span>{kindLabel}</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Clock size={10} className="shrink-0" />
-                                  <span>{t("passportScheduledBadge")}</span>
-                                </>
-                              )}
-                            </span>
+
+                            {isStamped ? (
+                              <span
+                                className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${ink.badgeBg}`}
+                              >
+                                <KindIcon size={10} className="shrink-0" />
+                                <span>{kindLabel}</span>
+                              </span>
+                            ) : isReady ? (
+                              <span
+                                data-testid={`stamp-action-${stamp.airportCode}`}
+                                className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border bg-ns-amber/15 text-ns-amber border-ns-amber/30 whitespace-nowrap shrink-0 inline-flex items-center gap-1"
+                              >
+                                <Stamp size={11} className="shrink-0" />
+                                <span>{t("passportTapToStamp")}</span>
+                              </span>
+                            ) : (
+                              <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full border bg-black/[0.05] dark:bg-white/[0.08] text-[#68707D] dark:text-[#8B93A1] border-black/[0.08] dark:border-white/[0.10] whitespace-nowrap shrink-0 inline-flex items-center gap-1 tabular-nums">
+                                <Clock size={10} className="shrink-0" />
+                                <span>{scheduledLabel}</span>
+                              </span>
+                            )}
                           </div>
 
                           {/* Center: Prominent Airport Code */}
@@ -802,11 +968,10 @@ export const PassportModal: React.FC<PassportModalProps> = ({
                             )}
                           </div>
 
-                          {/* Bottom: Date/Time + Trip Name */}
+                          {/* Bottom: Date/Range + Trip Name */}
                           <div className="pt-2 border-t border-dashed border-current/20 flex items-center justify-between gap-2 text-[11px]">
                             <span className="font-mono font-bold tabular-nums whitespace-nowrap shrink-0">
-                              {stamp.date}
-                              {stamp.time ? ` ${stamp.time}` : ""}
+                              {dateDisplay}
                             </span>
                             <span className="font-semibold truncate opacity-75">
                               {stamp.tripName}

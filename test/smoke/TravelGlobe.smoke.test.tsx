@@ -1,8 +1,9 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { TravelGlobeCard } from "../../src/features/trips/TravelGlobeCard";
 import { TripsListView } from "../../src/pages/TripsListView";
+import { clearManuallyStampedIds } from "../../src/features/trips/services/passportStampService";
 import { LocalizationProvider } from "../../src/shared/contexts/LocalizationContext";
 import { Currency, Trip } from "../../src/types";
 
@@ -114,6 +115,10 @@ const sampleTrips: Trip[] = [
 ];
 
 describe("TravelGlobeCard & TripsListView Integration Smoke Tests", () => {
+  beforeEach(() => {
+    clearManuallyStampedIds();
+  });
+
   it("renders passport stats, country flag chips, and airport chips ONLY (no noisy place-name chips)", () => {
     render(
       <LocalizationProvider>
@@ -184,6 +189,9 @@ describe("TravelGlobeCard & TripsListView Integration Smoke Tests", () => {
     fireEvent.click(jpChip);
     expect(onHighlightTripIds).toHaveBeenLastCalledWith(null);
 
+    // Ready badge displays 2 unlocked stamps waiting to be stamped
+    expect(screen.getByTestId("globe-passport-ready-badge")).toHaveTextContent("2");
+
     // Clicking the Passport button opens PassportModal in document.body
     expect(screen.queryByTestId("passport-modal")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("globe-passport-btn"));
@@ -192,9 +200,14 @@ describe("TravelGlobeCard & TripsListView Integration Smoke Tests", () => {
     expect(modal).toBeInTheDocument();
     expect(modal.parentElement).toBe(document.body);
 
-    // Clicking a stamp navigates to its trip and closes modal
+    // First click stamps a ready card (ready badge updates to 1), second click navigates to its trip and closes modal
     const firstStamp = modal.querySelector("[data-stamped]") as HTMLElement;
     expect(firstStamp).not.toBeNull();
+    fireEvent.click(firstStamp);
+    expect(firstStamp).toHaveAttribute("data-stamped", "true");
+    expect(screen.getByTestId("globe-passport-ready-badge")).toHaveTextContent("1");
+    expect(onSelectTrip).not.toHaveBeenCalled();
+
     fireEvent.click(firstStamp);
     expect(onSelectTrip).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("passport-modal")).not.toBeInTheDocument();

@@ -25,6 +25,7 @@ import {
 } from "./services/travelFootprintService";
 import { WORLD_LAND_POLYGONS } from "./services/worldLandData";
 import { PassportModal } from "./PassportModal";
+import { extractPassportStamps } from "./services/passportStampService";
 
 export interface TravelGlobeCardProps {
   trips: Trip[];
@@ -623,6 +624,7 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
     null
   );
   const [isPassportOpen, setIsPassportOpen] = useState(false);
+  const [stampRevision, setStampRevision] = useState(0);
   const [isDark, setIsDark] = useState<boolean>(readIsDarkTheme);
   const [prefersReducedMotion, setPrefersReducedMotion] =
     useState<boolean>(readReducedMotion);
@@ -1175,6 +1177,13 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
     [t, footprint.stats.totalCountries, footprint.stats.totalAirports]
   );
 
+  const readyToStampCount = useMemo(() => {
+    void stampRevision;
+    void isPassportOpen;
+    return extractPassportStamps(trips).filter((s) => s.status === "ready")
+      .length;
+  }, [trips, stampRevision, isPassportOpen]);
+
   return (
     <section
       aria-label={t("globeTitle")}
@@ -1243,10 +1252,20 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
             onClick={() => setIsPassportOpen(true)}
             aria-label={t("globePassportBtn")}
             title={t("globePassportBtn")}
-            className="h-9 w-9 sm:w-auto sm:px-3.5 rounded-2xl bg-ns-blue/12 hover:bg-ns-blue/20 border border-ns-blue/25 text-ns-blue text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer"
+            className={`h-9 ${
+              readyToStampCount > 0 ? "w-auto px-2.5" : "w-9"
+            } sm:w-auto sm:px-3.5 rounded-2xl bg-ns-blue/12 hover:bg-ns-blue/20 border border-ns-blue/25 text-ns-blue text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer`}
           >
             <BookMarked size={14} className="shrink-0" />
             <span className="hidden sm:inline">{t("globePassportBtn")}</span>
+            {readyToStampCount > 0 && (
+              <span
+                data-testid="globe-passport-ready-badge"
+                className="min-w-[18px] h-[18px] px-1 rounded-full bg-ns-amber/15 text-ns-amber text-[10px] font-mono font-extrabold inline-flex items-center justify-center leading-none tabular-nums"
+              >
+                {readyToStampCount}
+              </span>
+            )}
           </button>
 
           {/* Export High-DPI PNG Button */}
@@ -1529,6 +1548,7 @@ export const TravelGlobeCard: React.FC<TravelGlobeCardProps> = ({
         trips={trips}
         language={language}
         onSelectTrip={onSelectTrip}
+        onStampsChange={() => setStampRevision((r) => r + 1)}
       />
     </section>
   );

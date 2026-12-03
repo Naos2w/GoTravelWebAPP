@@ -1,6 +1,12 @@
-import { describe, it, expect } from "vitest";
+import { beforeEach, describe, it, expect } from "vitest";
 import { Currency, FlightSegment, Trip } from "../../src/types";
-import { extractPassportStamps } from "../../src/features/trips/services/passportStampService";
+import {
+  clearManuallyStampedIds,
+  extractPassportStamps,
+  getManuallyStampedIds,
+  markStampAsStamped,
+  STAMPED_PASSPORT_STORAGE_KEY,
+} from "../../src/features/trips/services/passportStampService";
 
 const makeSegment = (
   overrides: Partial<FlightSegment> & Pick<FlightSegment, "departureAirport" | "arrivalAirport">
@@ -26,6 +32,10 @@ const makeTrip = (overrides: Partial<Trip>): Trip => ({
 });
 
 describe("passportStampService", () => {
+  beforeEach(() => {
+    clearManuallyStampedIds();
+  });
+
   it("returns 0 stamps for trips without flights even when itinerary and destination exist", () => {
     const roadTrip = makeTrip({
       id: "trip-no-flight",
@@ -54,7 +64,7 @@ describe("passportStampService", () => {
     expect(extractPassportStamps([], new Date(2026, 0, 1))).toEqual([]);
   });
 
-  it("emits ONLY foreign arrival and departure stamps for TPE -> CTS outbound + CTS -> TPE inbound (no TPE stamps)", () => {
+  it("deduplicates per trip per foreign airport: TPE -> CTS + CTS -> TPE emits EXACTLY 1 stamp (CTS)", () => {
     const trip = makeTrip({
       id: "trip-cts",
       name: "Hokkaido Winter",
@@ -92,46 +102,31 @@ describe("passportStampService", () => {
     });
 
     const stamps = extractPassportStamps([trip], new Date(2026, 0, 1));
-    expect(stamps).toHaveLength(2);
-
-    expect(stamps.map((s) => `${s.kind}:${s.airportCode}`)).toEqual([
-      "arrival:CTS",
-      "departure:CTS",
-    ]);
+    expect(stamps).toHaveLength(1);
     expect(stamps.some((s) => s.airportCode === "TPE")).toBe(false);
 
     expect(stamps[0]).toMatchObject({
+      id: "trip-cts-CTS",
       kind: "arrival",
+      status: "ready",
       airportCode: "CTS",
       countryCode: "JP",
       countryNameZh: "日本",
       countryNameEn: "Japan",
       date: "2025-04-01",
+      endDate: "2025-04-05",
+      unlockDate: "2025-04-01",
       time: "14:15",
       flightNumber: "BR116",
       airline: "EVA Air",
       tripId: "trip-cts",
       tripName: "Hokkaido Winter",
-      isStamped: true,
-    });
-
-    expect(stamps[1]).toMatchObject({
-      kind: "departure",
-      airportCode: "CTS",
-      countryCode: "JP",
-      countryNameZh: "日本",
-      countryNameEn: "Japan",
-      date: "2025-04-05",
-      time: "15:20",
-      flightNumber: "BR115",
-      airline: "EVA Air",
-      tripId: "trip-cts",
-      tripName: "Hokkaido Winter",
-      isStamped: true,
+      isUnlocked: true,
+      isStamped: false,
     });
   });
 
-  it("omits home country and airside layover hubs for TPE -> DXB -> GVA and ZRH -> DXB -> TPE", () => {
+  it("includes and deduplicates foreign layovers: TPE -> DXB -> GVA + ZRH -> DXB -> TPE emits EXACTLY 3 stamps (DXB, GVA, ZRH)", () => {
     const trip = makeTrip({
       id: "trip-ch",
       name: "Swiss Grand Tour",
@@ -205,25 +200,81 @@ describe("passportStampService", () => {
     });
 
     const stamps = extractPassportStamps([trip], new Date(2026, 0, 1));
-    expect(stamps).toHaveLength(2);
+    expect(stamps).toHaveLength(3);
+    expect(stamps.some((s) => s.airportCode === "TPE")).toBe(false);
 
     expect(
       stamps.map((s) => ({
         kind: s.kind,
         airport: s.airportCode,
         country: s.countryCode,
+        date: s.date,
         flightNumber: s.flightNumber,
       }))
     ).toEqual([
-      { kind: "arrival", airport: "GVA", country: "CH", flightNumber: "EK089" },
-      { kind: "departure", airport: "ZRH", country: "CH", flightNumber: "EK088" },
+      { kind: "transit", airport: "DXB", country: "AE", date: "2025-12-02", flightNumber: "EK367" },
+      { kind: "arrival", airport: "GVA", country: "CH", date: "2025-12-02", flightNumber: "EK089" },
+      { kind: "departure", airport: "ZRH", country: "CH", date: "2025-12-10", flightNumber: "EK088" },
     ]);
 
-    expect(stamps.some((s) => s.airportCode === "TPE" || s.airportCode === "DXB")).toBe(false);
-    expect(stamps[0].countryNameZh).toBe("瑞士");
+    expect(stamps[0].endDate).toBe("2025-12-11");
+    expect(stamps[1].countryNameZh).toBe("瑞士");
   });
 
-  it("emits 0 stamps for domestic flights (TPE -> KHH and HND -> CTS)", () => {
+  it("skips home-country domestic transfers: KHH -> TPE -> CTS emits EXACTLY 1 stamp (CTS)", () => {
+    const trip = makeTrip({
+      id: "trip-khh-cts",
+      name: "Kaohsiung to Sapporo via Taipei",
+      flights: [
+        {
+          id: "f-khh-cts",
+          user_id: "u1",
+          traveler_name: "Alice",
+          outbound: makeSegment({
+            airline: "EVA Air",
+            flightNumber: "BR902 / BR116",
+            departureAirport: "KHH",
+            arrivalAirport: "CTS",
+            departureTime: "2025-04-01T06:30:00",
+            arrivalTime: "2025-04-01T14:15:00",
+            segments: [
+              makeSegment({
+                airline: "EVA Air",
+                flightNumber: "BR902",
+                departureAirport: "KHH",
+                arrivalAirport: "TPE",
+                departureTime: "2025-04-01T06:30:00",
+                arrivalTime: "2025-04-01T07:30:00",
+              }),
+              makeSegment({
+                airline: "EVA Air",
+                flightNumber: "BR116",
+                departureAirport: "TPE",
+                arrivalAirport: "CTS",
+                departureTime: "2025-04-01T09:30:00",
+                arrivalTime: "2025-04-01T14:15:00",
+              }),
+            ],
+          }),
+          price: 21000,
+          currency: Currency.TWD,
+          cabinClass: "Economy",
+          baggage: {
+            carryOn: { count: 1, weight: "7kg" },
+            checked: { count: 1, weight: "23kg" },
+          },
+        },
+      ],
+    });
+
+    const stamps = extractPassportStamps([trip], new Date(2026, 0, 1));
+    expect(stamps).toHaveLength(1);
+    expect(stamps[0].airportCode).toBe("CTS");
+    expect(stamps[0].kind).toBe("arrival");
+    expect(stamps.some((s) => s.airportCode === "KHH" || s.airportCode === "TPE")).toBe(false);
+  });
+
+  it("emits 0 stamps for pure domestic flights (TPE -> KHH and HND -> CTS)", () => {
     const domesticTaiwan = makeTrip({
       id: "trip-tw-domestic",
       name: "Kaohsiung Weekend",
@@ -295,7 +346,7 @@ describe("passportStampService", () => {
     expect(extractPassportStamps([domesticTaiwan, domesticJapan], new Date(2026, 0, 1))).toEqual([]);
   });
 
-  it("falls back to inbound destination for homeCountry when outbound is absent, and handles onward foreign inbound", () => {
+  it("falls back to inbound destination for homeCountry when outbound is absent", () => {
     const inboundOnlyTrip = makeTrip({
       id: "trip-inbound-only",
       flights: [
@@ -322,50 +373,11 @@ describe("passportStampService", () => {
       ],
     });
 
-    const inboundOnlyStamps = extractPassportStamps([inboundOnlyTrip], new Date(2026, 0, 1));
-    expect(inboundOnlyStamps.map((s) => `${s.kind}:${s.airportCode}`)).toEqual(["departure:CTS"]);
-
-    const onwardForeignTrip = makeTrip({
-      id: "trip-onward",
-      flights: [
-        {
-          id: "f-onward",
-          user_id: "u1",
-          traveler_name: "Alice",
-          outbound: makeSegment({
-            flightNumber: "EK367",
-            departureAirport: "TPE",
-            arrivalAirport: "ZRH",
-            departureTime: "2025-08-01T08:00:00",
-            arrivalTime: "2025-08-01T19:00:00",
-          }),
-          inbound: makeSegment({
-            flightNumber: "LX318",
-            departureAirport: "ZRH",
-            arrivalAirport: "LHR",
-            departureTime: "2025-08-05T10:00:00",
-            arrivalTime: "2025-08-05T10:50:00",
-          }),
-          price: 38000,
-          currency: Currency.TWD,
-          cabinClass: "Economy",
-          baggage: {
-            carryOn: { count: 1, weight: "7kg" },
-            checked: { count: 1, weight: "23kg" },
-          },
-        },
-      ],
-    });
-
-    const onwardStamps = extractPassportStamps([onwardForeignTrip], new Date(2026, 0, 1));
-    expect(onwardStamps.map((s) => `${s.kind}:${s.airportCode}`)).toEqual([
-      "arrival:ZRH",
-      "departure:ZRH",
-      "arrival:LHR",
-    ]);
+    const stamps = extractPassportStamps([inboundOnlyTrip], new Date(2026, 0, 1));
+    expect(stamps.map((s) => `${s.kind}:${s.airportCode}`)).toEqual(["departure:CTS"]);
   });
 
-  it("gates isStamped by comparing arrival/departure time against now and sorts chronologically", () => {
+  it("manages 3-state lifecycle (scheduled -> ready -> stamped) with localStorage persistence", () => {
     const pastTrip = makeTrip({
       id: "trip-past",
       name: "Seoul 2025",
@@ -425,50 +437,41 @@ describe("passportStampService", () => {
       ],
     });
 
-    const cutoffTrip = makeTrip({
-      id: "trip-cutoff",
-      name: "Osaka Same Day",
-      flights: [
-        {
-          id: "f-cutoff",
-          user_id: "u1",
-          traveler_name: "Alice",
-          outbound: makeSegment({
-            flightNumber: "JX820",
-            departureAirport: "TPE",
-            arrivalAirport: "KIX",
-            departureTime: "2026-05-01T08:00:00",
-            arrivalTime: "2026-05-01T11:40:00",
-          }),
-          inbound: makeSegment({
-            flightNumber: "JX821",
-            departureAirport: "KIX",
-            arrivalAirport: "TPE",
-            departureTime: "2026-05-01T08:30:00",
-            arrivalTime: "2026-05-01T10:30:00",
-          }),
-          price: 14000,
-          currency: Currency.TWD,
-          cabinClass: "Economy",
-          baggage: {
-            carryOn: { count: 1, weight: "7kg" },
-            checked: { count: 1, weight: "23kg" },
-          },
-        },
-      ],
-    });
-
-    // now = 2026-05-01 09:00 local -> 08:30 departure is stamped, 11:40 arrival and 2027 flights are scheduled
     const now = new Date(2026, 4, 1, 9, 0, 0);
-    const stamps = extractPassportStamps([futureTrip, cutoffTrip, pastTrip], now);
 
-    expect(stamps.map((s) => `${s.tripId}:${s.kind}:${s.airportCode}:${s.isStamped}`)).toEqual([
-      "trip-past:arrival:ICN:true",
-      "trip-cutoff:departure:KIX:true",
-      "trip-cutoff:arrival:KIX:false",
-      "trip-future:arrival:LHR:false",
-      "trip-future:departure:LHR:false",
+    // 1. Past flight starts as "ready", future flight starts as "scheduled"
+    const initial = extractPassportStamps([futureTrip, pastTrip], now);
+    expect(initial.map((s) => ({
+      id: s.id,
+      airport: s.airportCode,
+      status: s.status,
+      isUnlocked: s.isUnlocked,
+      isStamped: s.isStamped,
+    }))).toEqual([
+      { id: "trip-past-ICN", airport: "ICN", status: "ready", isUnlocked: true, isStamped: false },
+      { id: "trip-future-LHR", airport: "LHR", status: "scheduled", isUnlocked: false, isStamped: false },
     ]);
+
+    // 2. Marking via stampedIds transitions past flight to "stamped" (future stays "scheduled" even if id is passed)
+    const stampedSet = new Set(["trip-past-ICN", "trip-future-LHR"]);
+    const withSet = extractPassportStamps([futureTrip, pastTrip], now, stampedSet);
+    expect(withSet.map((s) => `${s.airportCode}:${s.status}:${s.isStamped}`)).toEqual([
+      "ICN:stamped:true",
+      "LHR:scheduled:false",
+    ]);
+
+    // 3. Persistence helpers save & clear localStorage
+    const persisted = markStampAsStamped("trip-past-ICN");
+    expect(persisted.has("trip-past-ICN")).toBe(true);
+    expect(window.localStorage.getItem(STAMPED_PASSPORT_STORAGE_KEY)).toContain("trip-past-ICN");
+    expect(getManuallyStampedIds().has("trip-past-ICN")).toBe(true);
+
+    const fromStorage = extractPassportStamps([futureTrip, pastTrip], now);
+    expect(fromStorage[0].status).toBe("stamped");
+    expect(fromStorage[0].isStamped).toBe(true);
+
+    clearManuallyStampedIds();
+    expect(getManuallyStampedIds().size).toBe(0);
   });
 
   it("assigns deterministic shape, kind-matched inkTone, and rotationDeg within [-6, 6]", () => {
@@ -498,7 +501,7 @@ describe("passportStampService", () => {
             ],
           }),
           inbound: makeSegment({
-            departureAirport: "GVA",
+            departureAirport: "ZRH",
             arrivalAirport: "TPE",
             departureTime: "2025-02-10T10:00:00",
             arrivalTime: "2025-02-11T08:00:00",
@@ -519,14 +522,16 @@ describe("passportStampService", () => {
     const secondRun = extractPassportStamps([trip], now);
 
     expect(firstRun).toEqual(secondRun);
-    expect(firstRun).toHaveLength(2);
+    expect(firstRun).toHaveLength(3);
 
     for (const stamp of firstRun) {
       expect(["rect", "oval", "round", "oct"]).toContain(stamp.shape);
       expect(stamp.rotationDeg).toBeGreaterThanOrEqual(-6);
       expect(stamp.rotationDeg).toBeLessThanOrEqual(6);
 
-      if (stamp.kind === "departure") {
+      if (stamp.kind === "transit") {
+        expect(stamp.inkTone).toBe("indigo");
+      } else if (stamp.kind === "departure") {
         expect(["blue", "indigo"]).toContain(stamp.inkTone);
       } else {
         expect(["green", "red"]).toContain(stamp.inkTone);
