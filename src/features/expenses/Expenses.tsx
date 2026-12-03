@@ -89,7 +89,7 @@ const CustomFilterSelect = <T extends string>({
             ? `gap-1.5 py-1.5 px-3 rounded-xl shrink-0 text-xs font-bold text-slate-700 dark:text-slate-200 ${isOpen ? 'bg-slate-200 dark:bg-white/[0.15] shadow-inner' : 'bg-slate-100/80 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/[0.1] border border-black/[0.04] dark:border-white/[0.06]'}`
             : variant === 'pill'
             ? `gap-1.5 py-1.5 px-3 rounded-xl shrink-0 text-xs font-mono font-bold text-slate-800 dark:text-white ${isOpen ? 'bg-white dark:bg-white/[0.18] ring-2 ring-primary/30 shadow-sm' : 'bg-white/80 dark:bg-white/[0.08] hover:bg-white dark:hover:bg-white/[0.14] border border-black/[0.08] dark:border-white/[0.14] shadow-sm'}`
-            : `w-full gap-3 px-4 py-3 rounded-2xl text-sm font-bold bg-slate-50 dark:bg-white/[0.05] border ${isError ? 'border-red-500 ring-2 ring-red-500/20' : (isOpen ? 'border-primary ring-2 ring-primary/20 bg-white dark:bg-white/[0.1]' : 'border-slate-200/80 dark:border-white/[0.08] hover:bg-slate-100 dark:hover:bg-white/[0.08]')}`
+            : `w-full gap-3 px-4 py-3 rounded-2xl text-sm font-bold bg-slate-50 dark:bg-white/[0.05] border ${isError ? 'border-ns-red ring-2 ring-ns-red/20' : (isOpen ? 'border-primary ring-2 ring-primary/20 bg-white dark:bg-white/[0.1]' : 'border-slate-200/80 dark:border-white/[0.08] hover:bg-slate-100 dark:hover:bg-white/[0.08]')}`
         }`}
       >
         <Icon size={variant === 'filter' || variant === 'pill' ? 13 : 16} className={`${isOpen || ((variant === 'filter' || variant === 'pill') && value !== options[0]?.value) ? 'text-primary' : 'text-slate-400 group-hover:text-primary'} shrink-0 transition-colors`} />
@@ -519,7 +519,7 @@ export const Expenses: React.FC<Props> = ({ trip, currentUser, onUpdate, isGuest
   const inputClass = (isError: boolean) => 
     `bg-slate-50 dark:bg-white/[0.04] focus:bg-white dark:focus:bg-white/[0.08] text-slate-900 dark:text-white rounded-2xl border transition-all outline-none ${
       isError 
-        ? 'border-red-500 ring-2 ring-red-500/20' 
+        ? 'border-ns-red ring-2 ring-ns-red/20' 
         : 'border-slate-200/80 dark:border-white/10 focus:border-primary focus:ring-2 focus:ring-primary/20'
     }`;
 
@@ -556,14 +556,14 @@ export const Expenses: React.FC<Props> = ({ trip, currentUser, onUpdate, isGuest
                 {formatWithCurrencySymbol(displayTotal, displayCurrency)}
               </div>
               {displayCurrency !== Currency.TWD && (
-                <div className="text-[11px] font-mono font-semibold text-primary/90 dark:text-blue-400 mt-1 tabular-nums">
+                <div className="text-[11px] font-mono font-semibold text-ns-blue mt-1 tabular-nums">
                   ≈ NT$ {Math.round(totalTWD).toLocaleString()} • 1 {displayCurrency} = NT$ {(tripRates[displayCurrency] || 1).toLocaleString(undefined, { maximumFractionDigits: 4 })}
                 </div>
               )}
               {displayCurrency === Currency.TWD && foreignCurrenciesInTrip.length > 0 && (
                 <div
                   data-testid="trip-locked-rates-summary"
-                  className="text-[11px] font-mono font-semibold text-primary/90 dark:text-blue-400 mt-1 tabular-nums flex flex-wrap gap-x-2.5 gap-y-0.5"
+                  className="text-[11px] font-mono font-semibold text-ns-blue mt-1 tabular-nums flex flex-wrap gap-x-2.5 gap-y-0.5"
                 >
                   {foreignCurrenciesInTrip.map((cur) => (
                     <span key={cur}>
@@ -680,9 +680,9 @@ export const Expenses: React.FC<Props> = ({ trip, currentUser, onUpdate, isGuest
                   <span
                     className={`font-mono font-bold tabular-nums ${
                       b.net > 0
-                        ? 'text-emerald-600 dark:text-emerald-400'
+                        ? 'text-ns-green'
                         : b.net < 0
-                        ? 'text-rose-500 dark:text-rose-400'
+                        ? 'text-ns-red'
                         : 'text-slate-400'
                     }`}
                   >
@@ -987,7 +987,7 @@ export const Expenses: React.FC<Props> = ({ trip, currentUser, onUpdate, isGuest
                       {Array.isArray(item.splitWith) && item.splitWith.length > 0 && (
                         <>
                           <span className="w-1 h-1 bg-slate-300 dark:bg-slate-600 rounded-full" />
-                          <span className="text-[10px] font-bold text-primary/80 dark:text-blue-400 flex items-center gap-0.5">
+                          <span className="text-[10px] font-bold text-ns-blue flex items-center gap-0.5">
                             <Users size={10} /> AA/{item.splitWith.length}
                           </span>
                         </>
@@ -1043,7 +1043,7 @@ export const Expenses: React.FC<Props> = ({ trip, currentUser, onUpdate, isGuest
                           </button>
                           <button 
                             onClick={() => deleteExpense(item.id)} 
-                            className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg transition-colors cursor-pointer"
+                            className="p-1.5 text-slate-400 hover:text-ns-red rounded-lg transition-colors cursor-pointer"
                             aria-label="Delete expense"
                           >
                             <Trash2 size={15} />

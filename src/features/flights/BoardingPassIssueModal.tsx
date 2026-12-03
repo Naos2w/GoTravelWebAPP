@@ -352,8 +352,8 @@ export const BoardingPassIssueModal: React.FC<Props> = ({ flight, onContinue, du
               <span
                 className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 ${
                   isOutbound
-                    ? 'bg-primary/12 text-primary dark:bg-primary/20'
-                    : 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                    ? 'bg-ns-blue/15 text-ns-blue dark:bg-ns-blue/20'
+                    : 'bg-ns-green/15 text-ns-green dark:bg-ns-green/20'
                 }`}
               >
                 {badgeLabel}
@@ -368,7 +368,7 @@ export const BoardingPassIssueModal: React.FC<Props> = ({ flight, onContinue, du
               </span>
               <Plane
                 size={isDense ? 16 : 18}
-                className={isOutbound ? 'text-primary shrink-0' : 'text-emerald-500 shrink-0'}
+                className={isOutbound ? 'text-ns-blue shrink-0' : 'text-ns-green shrink-0'}
               />
             </div>
           </div>
@@ -451,8 +451,8 @@ export const BoardingPassIssueModal: React.FC<Props> = ({ flight, onContinue, du
             aria-live="polite"
             className={`inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-black tracking-wide border transition-colors duration-300 ${
               allPrinted
-                ? 'bg-emerald-500/12 text-emerald-700 border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/25'
-                : 'bg-sky-500/12 text-sky-700 border-sky-500/25 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/25'
+                ? 'bg-ns-green/15 text-ns-green border-ns-green/25'
+                : 'bg-ns-blue/15 text-ns-blue border-ns-blue/25'
             }`}
           >
             {allPrinted ? (

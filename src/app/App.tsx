@@ -786,10 +786,10 @@ const App: React.FC = () => {
               />
 
               {!user && (
-                <div className="bg-gradient-to-r from-amber-500/10 via-primary/10 to-amber-500/5 border-b border-amber-500/20 px-4 py-2.5">
+                <div className="bg-gradient-to-r from-ns-amber/10 via-ns-blue/10 to-ns-amber/5 border-b border-ns-amber/20 px-4 py-2.5">
                   <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 text-xs">
                     <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 font-medium">
-                      <span className="flex h-2 w-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
+                      <span className="flex h-2 w-2 rounded-full bg-ns-amber animate-pulse shrink-0" />
                       <span>
                         {t("guestBannerText")} {t("previewModeNotice")}
                       </span>

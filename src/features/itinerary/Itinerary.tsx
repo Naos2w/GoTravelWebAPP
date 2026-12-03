@@ -130,11 +130,11 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
   }, [highlightedId, viewMode, isMobileCardsCollapsed]);
 
   const TRANSPORT_OPTIONS: { type: TransportType; label: string; icon: any; color: string }[] = [
-    { type: 'Public', label: t('transportPublic'), icon: TrainFront, color: 'text-indigo-600 dark:text-indigo-400' },
+    { type: 'Public', label: t('transportPublic'), icon: TrainFront, color: 'text-ns-indigo' },
     { type: 'Car', label: t('transportCar'), icon: Car, color: 'text-slate-600 dark:text-slate-300' },
-    { type: 'Bicycle', label: t('transportBike'), icon: Bike, color: 'text-emerald-600 dark:text-emerald-400' },
-    { type: 'Walking', label: t('transportWalk'), icon: Footprints, color: 'text-amber-600 dark:text-amber-400' },
-    { type: 'Flight', label: t('transportFlight'), icon: Plane, color: 'text-blue-600 dark:text-blue-400' },
+    { type: 'Bicycle', label: t('transportBike'), icon: Bike, color: 'text-ns-green' },
+    { type: 'Walking', label: t('transportWalk'), icon: Footprints, color: 'text-ns-amber' },
+    { type: 'Flight', label: t('transportFlight'), icon: Plane, color: 'text-ns-blue' },
   ];
 
   const days = trip.itinerary || [];
@@ -192,11 +192,11 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
   const renderWeatherBadge = () => {
     if (!dayWeather) return null;
     const iconMap = {
-      clear: <Sun size={13} className="text-amber-500 shrink-0" />,
+      clear: <Sun size={13} className="text-ns-amber shrink-0" />,
       cloudy: <Cloud size={13} className="text-slate-400 shrink-0" />,
-      rain: <CloudRain size={13} className="text-sky-500 shrink-0" />,
-      snow: <Snowflake size={13} className="text-cyan-400 shrink-0" />,
-      thunderstorm: <CloudLightning size={13} className="text-indigo-400 shrink-0" />,
+      rain: <CloudRain size={13} className="text-ns-blue shrink-0" />,
+      snow: <Snowflake size={13} className="text-ns-blue shrink-0" />,
+      thunderstorm: <CloudLightning size={13} className="text-ns-indigo shrink-0" />,
     };
     return (
       <div
@@ -208,7 +208,7 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
           {dayWeather.tempMin}°–{dayWeather.tempMax}°C
         </span>
         {dayWeather.precipProb > 0 && (
-          <span className="text-[10px] text-sky-500 dark:text-sky-400">
+          <span className="text-[10px] text-ns-blue">
             {dayWeather.precipProb}%
           </span>
         )}
@@ -954,7 +954,7 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
 
                               {item.note && (
                                 <p title={item.note} className="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5 flex items-center gap-1">
-                                  <span className="w-1 h-1 rounded-full bg-amber-500 shrink-0" />
+                                  <span className="w-1 h-1 rounded-full bg-ns-amber shrink-0" />
                                   <span className="truncate">{item.note}</span>
                                 </p>
                               )}
@@ -1023,16 +1023,16 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
                     onDrop={(e) => handleDrop(e, item.id)}
                     onDragEnd={() => { setDraggedItemId(null); setDragOverItemId(null); }}
                   >
-                    {/* Glowing Drop Indicator Lines */}
+                    {/* Drop Indicator Lines */}
                     {dragOverItemId === item.id && dragDirection === 'above' && (
-                        <div className="absolute top-4 left-10 sm:left-14 right-4 h-1 bg-primary rounded-full shadow-[0_0_12px_rgba(59,130,246,0.5)] z-20 pointer-events-none" />
+                        <div className="absolute top-4 left-10 sm:left-14 right-4 h-1 bg-ns-blue rounded-full shadow-sm z-20 pointer-events-none" />
                     )}
                     {dragOverItemId === item.id && dragDirection === 'below' && (
-                        <div className="absolute bottom-4 left-10 sm:left-14 right-4 h-1 bg-primary rounded-full shadow-[0_0_12px_rgba(59,130,246,0.5)] z-20 pointer-events-none" />
+                        <div className="absolute bottom-4 left-10 sm:left-14 right-4 h-1 bg-ns-blue rounded-full shadow-sm z-20 pointer-events-none" />
                     )}
                     {!isTransport && (
-                    <div className={`absolute left-[-9px] sm:left-[-12px] top-2.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] bg-white dark:bg-[#121318] z-10 flex items-center justify-center shadow-sm transition-all ${isFlight ? 'border-blue-400' : 'border-slate-200 dark:border-white/[0.15]'}`}>
-                      <div className={`w-1.5 h-1.5 rounded-full ${isFlight ? 'bg-blue-500' : item.type === 'Place' ? 'bg-primary' : 'bg-orange-500'}`} />
+                    <div className={`absolute left-[-9px] sm:left-[-12px] top-2.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] bg-white dark:bg-[#121318] z-10 flex items-center justify-center shadow-sm transition-all ${isFlight ? 'border-ns-blue/60' : 'border-slate-200 dark:border-white/[0.15]'}`}>
+                      <div className={`w-1.5 h-1.5 rounded-full ${isFlight ? 'bg-ns-blue' : item.type === 'Place' ? 'bg-primary' : 'bg-ns-amber'}`} />
                     </div>
                   )}
                   <div className={`absolute left-[-0.5px] top-8 bottom-0 w-0.5 ${isTransport ? 'border-l-2 border-dashed border-slate-200 dark:border-white/[0.08]' : 'bg-slate-100 dark:bg-white/[0.06]'} last:hidden`} />
@@ -1077,7 +1077,7 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
                        
                        {!isGuest && !isFlight && (
                          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-                            <button onClick={() => handleDeleteItem(item.id)} className="p-1.5 bg-white/80 dark:bg-white/[0.08] text-red-500 hover:text-red-600 rounded-lg shadow-sm border border-slate-100 dark:border-white/[0.1] active:scale-90"><Trash2 size={12}/></button>
+                            <button onClick={() => handleDeleteItem(item.id)} className="p-1.5 bg-white/80 dark:bg-white/[0.08] text-ns-red hover:text-ns-red/80 rounded-lg shadow-sm border border-slate-100 dark:border-white/[0.1] active:scale-90"><Trash2 size={12}/></button>
                          </div>
                        )}
                     </div>
@@ -1087,7 +1087,7 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
                         isHighlighted 
                           ? 'ring-2 ring-primary border-primary bg-primary/10 shadow-2xl scale-[1.02] z-10' 
                           : isFlight 
-                            ? 'ring-1 ring-blue-500/30 bg-blue-500/[0.08] border-blue-500/20' 
+                            ? 'ring-1 ring-ns-blue/30 bg-ns-blue/[0.08] border-ns-blue/20' 
                             : 'bg-white dark:bg-white/[0.04] border-black/[0.05] dark:border-white/[0.08] hover:border-black/[0.1] dark:hover:border-white/[0.14]'
                       }`}
                     >
@@ -1116,7 +1116,7 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
                               </button>
                             </div>
                           )}
-                          <div className={`font-mono font-black text-[10px] sm:text-sm ${isFlight ? 'text-blue-600 dark:text-blue-400' : 'text-slate-900 dark:text-white'}`}>
+                          <div className={`font-mono font-black text-[10px] sm:text-sm ${isFlight ? 'text-ns-blue' : 'text-slate-900 dark:text-white'}`}>
                             {item.time}
                           </div>
                         </div>
@@ -1129,8 +1129,8 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
                            className="flex-1 flex flex-col items-start text-left overflow-x-auto sm:overflow-x-visible custom-thin-scrollbar min-w-0 transition-all cursor-pointer sm:cursor-pointer rounded-xl px-1 hover:bg-slate-50 dark:hover:bg-white/[0.06]"
                         >
                            <div className="flex items-center gap-1.5 w-full justify-start">
-                              {isFlight && <Plane size={11} className="text-blue-500 shrink-0" />}
-                              <div className={`font-black text-sm sm:text-base whitespace-nowrap sm:whitespace-normal px-1 sm:px-0 ${isFlight ? 'text-blue-900 dark:text-blue-300' : item.type === 'Food' ? 'text-orange-600' : 'text-slate-900 dark:text-white'}`}>
+                              {isFlight && <Plane size={11} className="text-ns-blue shrink-0" />}
+                              <div className={`font-black text-sm sm:text-base whitespace-nowrap sm:whitespace-normal px-1 sm:px-0 ${isFlight ? 'text-ns-blue' : item.type === 'Food' ? 'text-ns-amber' : 'text-slate-900 dark:text-white'}`}>
                                  {item.placeName}
                               </div>
                            </div>
@@ -1170,7 +1170,7 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
                                  onClick={(e) => { e.stopPropagation(); handleDeleteItem(item.id); }} 
                                  disabled={isGuest}
                                  aria-label={isEn ? `Delete ${item.placeName}` : `刪除 ${item.placeName}`}
-                                 className={`p-1.5 sm:p-2 flex items-center justify-center rounded-xl border border-slate-200/80 dark:border-white/[0.08] transition-all active:scale-95 ${isGuest ? 'opacity-30 cursor-default' : 'bg-slate-50 dark:bg-white/[0.06] text-red-400 hover:text-red-500 cursor-pointer'}`}
+                                 className={`p-1.5 sm:p-2 flex items-center justify-center rounded-xl border border-slate-200/80 dark:border-white/[0.08] transition-all active:scale-95 ${isGuest ? 'opacity-30 cursor-default' : 'bg-slate-50 dark:bg-white/[0.06] text-ns-red/80 hover:text-ns-red cursor-pointer'}`}
                                >
                                  <Trash2 size={13} />
                                </button>
@@ -1237,7 +1237,7 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
                     </button>
                     <button 
                       onClick={() => setEditingItem({ ...editingItem, type: 'Food' })}
-                      className={`flex-1 py-2.5 rounded-xl text-[10px] font-black transition-all flex items-center justify-center gap-2 ${editingItem.type === 'Food' ? 'bg-white dark:bg-white/[0.15] text-orange-500 shadow-sm' : 'text-slate-400'}`}
+                      className={`flex-1 py-2.5 rounded-xl text-[10px] font-black transition-all flex items-center justify-center gap-2 ${editingItem.type === 'Food' ? 'bg-white dark:bg-white/[0.15] text-ns-amber shadow-sm' : 'text-slate-400'}`}
                     >
                       <Coffee size={13}/> {t('typeFood')}
                     </button>
@@ -1273,7 +1273,7 @@ export const Itinerary: React.FC<Props> = ({ trip, currentUser, onUpdate, isGues
                           setNameError(false);
                         }}
                         placeholder="..."
-                        className={`w-full bg-slate-50 dark:bg-white/[0.05] p-4 sm:p-5 rounded-2xl sm:rounded-3xl font-bold border-2 outline-none shadow-sm transition-all ${nameError ? 'border-red-500 bg-red-50/10 focus:ring-4 focus:ring-red-500/20 animate-pulse-soft' : 'border-slate-100 dark:border-white/[0.08] focus:ring-2 focus:ring-primary/20 dark:text-white'}`}
+                        className={`w-full bg-slate-50 dark:bg-white/[0.05] p-4 sm:p-5 rounded-2xl sm:rounded-3xl font-bold border-2 outline-none shadow-sm transition-all ${nameError ? 'border-ns-red bg-ns-red/10 focus:ring-4 focus:ring-ns-red/20 animate-pulse-soft' : 'border-slate-100 dark:border-white/[0.08] focus:ring-2 focus:ring-primary/20 dark:text-white'}`}
                       />
                     )}
                     {isExpandingShortUrl && (

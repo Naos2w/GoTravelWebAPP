@@ -108,7 +108,7 @@ export const ProfileMenuContent: React.FC<ProfileMenuContentProps> = ({
           {theme === "light" ? (
             <Moon size={15} className="text-slate-500 dark:text-slate-400" />
           ) : (
-            <Sun size={15} className="text-amber-400" />
+            <Sun size={15} className="text-ns-amber" />
           )}
           <span>{t("theme")}</span>
         </div>
@@ -143,7 +143,7 @@ export const ProfileMenuContent: React.FC<ProfileMenuContentProps> = ({
           className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2.5">
-            <FileText size={15} className="text-amber-500" />
+            <FileText size={15} className="text-ns-amber" />
             <span>{t("exportTrip")}</span>
           </div>
           <span className="text-[10px] font-medium text-slate-400">
@@ -221,7 +221,7 @@ export const ProfileMenuContent: React.FC<ProfileMenuContentProps> = ({
             onCloseMenu();
             onLogout();
           }}
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-ns-red hover:bg-ns-red/10 transition-colors cursor-pointer"
         >
           <LogOut size={15} />
           <span>{t("logout")}</span>
@@ -384,7 +384,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
                   data-testid="sync-retry-btn"
                   data-sync-status="error"
                   onClick={onManualResync}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 dark:bg-rose-500/20 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/25 whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-ns-red/10 dark:bg-ns-red/15 hover:bg-ns-red/20 text-ns-red border border-ns-red/25 whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer"
                   title={t("syncRetry")}
                 >
                   <RefreshCw size={10} className="shrink-0" />
@@ -397,7 +397,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
                   role="status"
                   data-testid="sync-status-pill"
                   data-sync-status="offline"
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300 border border-amber-500/25 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-ns-amber/10 dark:bg-ns-amber/15 text-ns-amber border border-ns-amber/25 whitespace-nowrap shrink-0"
                 >
                   <WifiOff size={10} className="shrink-0" />
                   <span>{t("syncOffline")}</span>
@@ -409,14 +409,14 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
                   data-sync-status={syncStatus}
                   className={`hidden sm:inline-flex items-center gap-1 text-[10px] font-medium whitespace-nowrap shrink-0 ${
                     syncStatus === "syncing"
-                      ? "text-primary"
-                      : "text-emerald-600 dark:text-emerald-400"
+                      ? "text-ns-blue"
+                      : "text-ns-green"
                   }`}
                 >
                   {syncStatus === "syncing" ? (
                     <Loader2 size={10} className="animate-spin shrink-0" />
                   ) : (
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-ns-green shrink-0" />
                   )}
                   <span>
                     {syncStatus === "syncing" ? t("syncing") : t("syncSynced")}
@@ -469,7 +469,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
                   <tab.icon size={14} strokeWidth={isActive ? 2.5 : 1.8} />
                   <span className="hidden lg:inline">{tab.label}</span>
                   {tab.alert && (
-                    <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" />
+                    <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-ns-red rounded-full animate-pulse" />
                   )}
                 </button>
               );

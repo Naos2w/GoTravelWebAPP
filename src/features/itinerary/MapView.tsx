@@ -71,11 +71,11 @@ export const createCustomIcon = (index: number, type: string, isActive = false) 
   const isFood = type === 'Food';
   const isFlight = type === 'Flight';
 
-  const bgClass = isFlight ? 'bg-blue-500' : isFood ? 'bg-orange-500' : 'bg-primary';
+  const bgClass = isFlight ? 'bg-ns-blue' : isFood ? 'bg-ns-amber' : 'bg-primary';
   const haloStyle = isFlight
-    ? 'background:rgba(59,130,246,0.14);border:1.5px solid rgba(59,130,246,0.45);'
+    ? 'background:rgba(59,107,155,0.16);border:1.5px solid rgba(59,107,155,0.45);'
     : isFood
-      ? 'background:rgba(249,115,22,0.14);border:1.5px solid rgba(249,115,22,0.45);'
+      ? 'background:rgba(181,123,69,0.16);border:1.5px solid rgba(181,123,69,0.45);'
       : 'background:rgba(0,122,255,0.14);border:1.5px solid rgba(0,122,255,0.45);';
 
   const outerSize = isActive ? 44 : 28;
@@ -1049,31 +1049,31 @@ export const MapView: React.FC<Props> = ({ items, destination, onAddSearchResult
                <button 
                  key={i} 
                  onClick={() => handleAddResult(r)} 
-                 className={`text-left px-3 py-2.5 rounded-xl transition-all flex flex-col ${r.isErrorHint ? 'bg-amber-50/60 dark:bg-amber-950/20 cursor-default' : 'hover:bg-slate-50 dark:hover:bg-white/[0.06] active:scale-95'}`}
+                 className={`text-left px-3 py-2.5 rounded-xl transition-all flex flex-col ${r.isErrorHint ? 'bg-ns-amber/10 cursor-default' : 'hover:bg-slate-50 dark:hover:bg-white/[0.06] active:scale-95'}`}
                >
                  <div className="flex items-center justify-between gap-2">
                    <span className="font-black text-sm text-slate-800 dark:text-slate-100 line-clamp-1">{r.display_name.split(',')[0]}</span>
                    {r.source === 'google_url' && (
-                     <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 shrink-0">Google Maps</span>
+                     <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-ns-green/15 text-ns-green shrink-0">Google Maps</span>
                    )}
                    {r.source === 'raw_coords' && (
-                     <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 shrink-0">{isEn ? 'Coords' : '自訂座標'}</span>
+                     <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-ns-green/15 text-ns-green shrink-0">{isEn ? 'Coords' : '自訂座標'}</span>
                    )}
                    {r.source === 'photon' && (
-                     <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 shrink-0">Photon</span>
+                     <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-ns-blue/15 text-ns-blue shrink-0">Photon</span>
                    )}
                    {r.source === 'osm' && (
-                     <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 shrink-0">OSM</span>
+                     <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-ns-indigo/15 text-ns-indigo shrink-0">OSM</span>
                    )}
                    {r.source === 'wikidata' && (
                      <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-ns-amber/15 text-ns-amber whitespace-nowrap shrink-0">Wiki</span>
                    )}
                    {r.source === 'itinerary' && (
-                     <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 shrink-0">{isEn ? 'Itinerary' : '行程景點'}</span>
+                     <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-ns-indigo/15 text-ns-indigo shrink-0">{isEn ? 'Itinerary' : '行程景點'}</span>
                    )}
                  </div>
                  {r.isErrorHint ? (
-                   <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400 whitespace-normal mt-0.5 leading-tight">{r.hint}</span>
+                   <span className="text-[10px] font-medium text-ns-amber whitespace-normal mt-0.5 leading-tight">{r.hint}</span>
                  ) : r.address ? (
                    <span className="text-[10px] font-medium text-slate-400 line-clamp-1 mt-0.5">{r.address}</span>
                  ) : (
@@ -1114,7 +1114,7 @@ export const MapView: React.FC<Props> = ({ items, destination, onAddSearchResult
               mode: 'auto' as const,
               icon: Route,
               title: isEn ? 'Auto (by Itinerary)' : '自動 (依行程)',
-              activeClass: 'bg-violet-600 text-white shadow-sm',
+              activeClass: 'bg-ns-indigo text-white shadow-sm',
             },
             {
               mode: 'driving' as const,
@@ -1126,19 +1126,19 @@ export const MapView: React.FC<Props> = ({ items, destination, onAddSearchResult
               mode: 'walking' as const,
               icon: Footprints,
               title: isEn ? 'Always Walking' : '全域走路',
-              activeClass: 'bg-amber-500 text-white shadow-sm',
+              activeClass: 'bg-ns-amber text-white shadow-sm',
             },
             {
               mode: 'transit' as const,
               icon: TrainFront,
               title: isEn ? 'Always Transit' : '全域大眾運輸',
-              activeClass: 'bg-indigo-500 text-white shadow-sm',
+              activeClass: 'bg-ns-indigo text-white shadow-sm',
             },
             {
               mode: 'bicycling' as const,
               icon: Bike,
               title: isEn ? 'Always Cycling' : '全域自行車',
-              activeClass: 'bg-emerald-500 text-white shadow-sm',
+              activeClass: 'bg-ns-green text-white shadow-sm',
             },
           ]
             .filter((opt) => isRoutingMenuOpen || opt.mode === routingModeOverride)
@@ -1186,27 +1186,27 @@ export const MapView: React.FC<Props> = ({ items, destination, onAddSearchResult
         <MapResizer onBecomeVisible={handleMapBecomeVisible} visibilityTrigger={visibilityTrigger} />
         {validItems.length > 0 && <ChangeView bounds={bounds} activeItem={activeItem} visibleRev={visibleRev} />}
         
-        {/* Draw the connected route legs with dual-layer Flighty glowing casing */}
+        {/* Draw the connected route legs with calibrated Nordic Slate casing */}
         {legsRouteInfo && legsRouteInfo.length > 0 ? (
           legsRouteInfo.map((leg, idx) => {
-            let color = isDarkMode ? '#38BDF8' : '#0284C7'; // Sky Blue (Driving / default)
+            let color = isDarkMode ? '#6A98C6' : '#3B6B9B'; // Nordic Slate Blue (Driving / default)
             let dashArray = undefined;
             let weight = 4;
             let opacity = 0.92;
 
             if (leg.mode === 'walking') {
-              color = isDarkMode ? '#FBBF24' : '#F59E0B'; // Amber
+              color = isDarkMode ? '#CFA06E' : '#B57B45'; // Nordic Slate Amber
               dashArray = '5, 8'; // Dotted/dashed
               weight = 4;
             } else if (leg.mode === 'transit') {
-              color = isDarkMode ? '#818CF8' : '#6366F1'; // Indigo
+              color = isDarkMode ? '#8B8EC0' : '#626596'; // Nordic Slate Indigo
               dashArray = '10, 10';
               weight = 4;
             } else if (leg.mode === 'bicycling') {
-              color = isDarkMode ? '#34D399' : '#10B981'; // Emerald
+              color = isDarkMode ? '#6FA38A' : '#4A7C64'; // Nordic Slate Green
               weight = 4;
             } else if (leg.mode === 'flight') {
-              color = isDarkMode ? '#38BDF8' : '#0EA5E9'; // Flighty sky-blue arc
+              color = isDarkMode ? '#6A98C6' : '#3B6B9B'; // Nordic Slate aviation arc
               dashArray = '6, 8';
               weight = 2.5;
               opacity = 0.92;
@@ -1234,7 +1234,7 @@ export const MapView: React.FC<Props> = ({ items, destination, onAddSearchResult
             <Polyline
               positions={pathPositions}
               pathOptions={{
-                color: isDarkMode ? '#38BDF8' : '#0284C7',
+                color: isDarkMode ? '#6A98C6' : '#3B6B9B',
                 weight: 6,
                 opacity: isDarkMode ? 0.18 : 0.12,
               }}
@@ -1242,7 +1242,7 @@ export const MapView: React.FC<Props> = ({ items, destination, onAddSearchResult
             <Polyline
               positions={pathPositions}
               pathOptions={{
-                color: isDarkMode ? '#38BDF8' : '#0284C7',
+                color: isDarkMode ? '#6A98C6' : '#3B6B9B',
                 weight: 3,
                 opacity: 0.92,
                 dashArray: '10, 10',
@@ -1277,24 +1277,24 @@ export const MapView: React.FC<Props> = ({ items, destination, onAddSearchResult
            
            let modeIcon = MODE_ICON_HTML.driving;
            let modeText = isEn ? 'Drive' : '車程';
-           let iconColorClass = 'text-sky-400';
+           let iconColorClass = 'text-ns-blue';
            
            if (leg.mode === 'walking') {
              modeIcon = MODE_ICON_HTML.walking;
              modeText = isEn ? 'Walk' : '步行';
-             iconColorClass = 'text-amber-400';
+             iconColorClass = 'text-ns-amber';
            } else if (leg.mode === 'transit') {
              modeIcon = MODE_ICON_HTML.transit;
              modeText = isEn ? 'Transit' : '乘車';
-             iconColorClass = 'text-indigo-400';
+             iconColorClass = 'text-ns-indigo';
            } else if (leg.mode === 'bicycling') {
              modeIcon = MODE_ICON_HTML.bicycling;
              modeText = isEn ? 'Bike' : '騎車';
-             iconColorClass = 'text-emerald-400';
+             iconColorClass = 'text-ns-green';
            } else if (leg.mode === 'flight') {
              modeIcon = MODE_ICON_HTML.flight;
              modeText = isEn ? 'Flight' : '飛行';
-             iconColorClass = 'text-sky-400';
+             iconColorClass = 'text-ns-blue';
            }
            
            let timeText = '';
@@ -1349,7 +1349,7 @@ export const MapView: React.FC<Props> = ({ items, destination, onAddSearchResult
             <Popup className="custom-popup" closeButton={false}>
               <div className="p-1 px-2 min-w-[120px]">
                 <div className="flex items-center gap-2 mb-1.5 border-b border-slate-100 dark:border-white/[0.1] pb-1.5">
-                  <div className={`px-1.5 py-0.5 rounded text-[10px] font-black font-mono tabular-nums ${item.transportType === 'Flight' ? 'bg-blue-100 text-blue-600 dark:bg-blue-500/20 dark:text-blue-300' : item.type === 'Food' ? 'bg-orange-100 text-orange-600 dark:bg-orange-500/20 dark:text-orange-300' : 'bg-indigo-100 text-primary dark:bg-primary/20 dark:text-sky-300'}`}>
+                  <div className={`px-1.5 py-0.5 rounded text-[10px] font-black font-mono tabular-nums ${item.transportType === 'Flight' ? 'bg-ns-blue/15 text-ns-blue' : item.type === 'Food' ? 'bg-ns-amber/15 text-ns-amber' : 'bg-ns-indigo/15 text-ns-indigo'}`}>
                     {item.time}
                   </div>
                   <div className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-auto">

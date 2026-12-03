@@ -209,7 +209,7 @@ const FlightSelectorModal: React.FC<FlightSelectorModalProps> = ({
                           <button 
                             type="button"
                             onClick={() => removeOutboundSegment(idx)}
-                            className="p-1 text-red-550 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-full"
+                            className="p-1 text-ns-red hover:bg-ns-red/10 rounded-full"
                           >
                             <X size={12} />
                           </button>
@@ -242,7 +242,7 @@ const FlightSelectorModal: React.FC<FlightSelectorModalProps> = ({
                           <button 
                             type="button"
                             onClick={() => removeInboundSegment(idx)}
-                            className="p-1 text-red-550 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-full"
+                            className="p-1 text-ns-red hover:bg-ns-red/10 rounded-full"
                           >
                             <X size={12} />
                           </button>
@@ -408,23 +408,23 @@ const FlightSelectorModal: React.FC<FlightSelectorModalProps> = ({
           ) : (
             <div className="space-y-6">
               <div className="space-y-4">
-                <div className="p-5 bg-blue-50/50 dark:bg-blue-900/20 rounded-2xl border border-blue-100 dark:border-blue-800 space-y-2">
-                  <div className="text-[10px] font-black text-blue-400 uppercase">
+                <div className="p-5 bg-ns-blue/10 rounded-2xl border border-ns-blue/25 space-y-2">
+                  <div className="text-[10px] font-black text-ns-blue uppercase">
                     {t("outboundSelected")}
                   </div>
                   {outboundSegments.map((seg, idx) => (
-                    <div key={idx} className="font-black text-xs dark:text-white flex justify-between border-b border-blue-100/30 dark:border-blue-800/30 pb-1.5 last:border-b-0 last:pb-0 font-mono">
+                    <div key={idx} className="font-black text-xs dark:text-white flex justify-between border-b border-ns-blue/20 pb-1.5 last:border-b-0 last:pb-0 font-mono">
                       <span>{seg.flightNumber} ({seg.departureAirport} → {seg.arrivalAirport})</span>
                       <span className="text-slate-400">{DateTimeUtils.formatTime24(seg.departureTime)}</span>
                     </div>
                   ))}
                 </div>
-                <div className="p-5 bg-indigo-50/50 dark:bg-indigo-900/20 rounded-2xl border border-indigo-100 dark:border-indigo-800 space-y-2">
-                  <div className="text-[10px] font-black text-indigo-400 uppercase">
+                <div className="p-5 bg-ns-indigo/10 rounded-2xl border border-ns-indigo/25 space-y-2">
+                  <div className="text-[10px] font-black text-ns-indigo uppercase">
                     {t("inboundSelected")}
                   </div>
                   {inboundSegments.map((seg, idx) => (
-                    <div key={idx} className="font-black text-xs dark:text-white flex justify-between border-b border-indigo-100/30 dark:border-indigo-800/30 pb-1.5 last:border-b-0 last:pb-0 font-mono">
+                    <div key={idx} className="font-black text-xs dark:text-white flex justify-between border-b border-ns-indigo/20 pb-1.5 last:border-b-0 last:pb-0 font-mono">
                       <span>{seg.flightNumber} ({seg.departureAirport} → {seg.arrivalAirport})</span>
                       <span className="text-slate-400">{DateTimeUtils.formatTime24(seg.departureTime)}</span>
                     </div>
@@ -470,7 +470,7 @@ const BaggageEditor: React.FC<BaggageEditorProps> = ({
   const inputClass = (isError: boolean) =>
     `w-full pl-3 pr-8 py-2.5 bg-white dark:bg-white/[0.06] rounded-xl text-xs font-bold border transition-all outline-none ${
       isError
-        ? "border-red-500 ring-2 ring-red-500/20 animate-pulse-soft"
+        ? "border-ns-red ring-2 ring-ns-red/20 animate-pulse-soft"
         : "border-slate-200/50 dark:border-white/[0.08] focus:ring-2 focus:ring-primary/20"
     }`;
 
@@ -508,7 +508,7 @@ const BaggageEditor: React.FC<BaggageEditorProps> = ({
               />
               <span
                 className={`absolute right-3 top-2.5 text-[10px] font-black ${
-                  errors?.carryOn ? "text-red-400" : "text-slate-400"
+                  errors?.carryOn ? "text-ns-red" : "text-slate-400"
                 }`}
               >
                 {t("weight")}
@@ -568,7 +568,7 @@ const BaggageEditor: React.FC<BaggageEditorProps> = ({
               />
               <span
                 className={`absolute right-3 top-2.5 text-[10px] font-black ${
-                  errors?.checked ? "text-red-400" : "text-slate-400"
+                  errors?.checked ? "text-ns-red" : "text-slate-400"
                 }`}
               >
                 {t("weight")}
@@ -1406,9 +1406,9 @@ export const FlightManager: React.FC<Props> = ({
         <div
           role="status"
           data-testid="flight-missing-price-banner"
-          className="flex items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-3 -mt-4"
+          className="flex items-center gap-3 rounded-2xl border border-ns-amber/25 bg-ns-amber/10 px-3.5 py-3 -mt-4"
         >
-          <span className="shrink-0 flex items-center justify-center w-8 h-8 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400">
+          <span className="shrink-0 flex items-center justify-center w-8 h-8 rounded-full bg-ns-amber/20 text-ns-amber">
             <DollarSign size={16} />
           </span>
           <p className="flex-1 min-w-0 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">
@@ -1477,7 +1477,7 @@ export const FlightManager: React.FC<Props> = ({
                 <div className="space-y-1.5 w-full">
                   <label
                     className={`text-[10px] font-black uppercase tracking-widest flex justify-between items-center h-[15px] ${
-                      priceError ? "text-red-500" : "text-slate-400"
+                      priceError ? "text-ns-red" : "text-slate-400"
                     }`}
                   >
                     <span>{t("totalPrice")}</span>
@@ -1488,7 +1488,7 @@ export const FlightManager: React.FC<Props> = ({
                   <div
                     className={`flex w-full h-[48px] items-stretch rounded-2xl bg-slate-50 dark:bg-white/[0.05] transition-all border ${
                       priceError
-                        ? "border-red-500 bg-red-50/10 ring-4 ring-red-500/10"
+                        ? "border-ns-red bg-ns-red/10 ring-4 ring-ns-red/15"
                         : isGuidedEdit
                         ? "border-primary/50 ring-4 ring-primary/20 animate-pulse-soft"
                         : "border-slate-200/50 dark:border-white/[0.08] focus-within:border-primary/20"
@@ -1573,13 +1573,13 @@ export const FlightManager: React.FC<Props> = ({
               </div>
 
               {isSyncingWithOwner && (
-                <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-2xl border border-blue-100 dark:border-blue-800 flex items-center gap-3">
+                <div className="p-4 bg-ns-blue/10 rounded-2xl border border-ns-blue/25 flex items-center gap-3">
                   <RefreshCw
                     size={18}
-                    className="text-blue-500 animate-spin-slow"
+                    className="text-ns-blue animate-spin-slow"
                   />
                   <div>
-                    <div className="text-[10px] font-black text-blue-500 uppercase tracking-widest">
+                    <div className="text-[10px] font-black text-ns-blue uppercase tracking-widest">
                       Schedule Synced
                     </div>
                     <div className="text-[9px] font-bold text-slate-400 uppercase">
