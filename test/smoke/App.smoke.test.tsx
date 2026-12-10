@@ -412,9 +412,9 @@ describe("App Component (Smoke Test)", () => {
 
     vi.spyOn(mobileNav, "getBoundingClientRect").mockReturnValue({
       left: 0,
-      width: 312,
+      width: 258,
       top: 0,
-      right: 312,
+      right: 258,
       bottom: 56,
       height: 56,
       x: 0,
@@ -422,20 +422,21 @@ describe("App Component (Smoke Test)", () => {
       toJSON: () => ({}),
     } as DOMRect);
 
-    // Start on slot 0 (clientX = 31) -> drag to slot 2.2 (clientX = 141, checklist)
+    // 5-tab capsule: slot width = (258 - 8) / 5 = 50px.
+    // Start on slot 0 (clientX = 29) -> drag to slot 2.2 (clientX = 139, checklist)
     act(() => {
-      fireEvent.pointerDown(mobileNav, { pointerId: 1, clientX: 31 });
-      fireEvent.pointerMove(mobileNav, { pointerId: 1, clientX: 141 });
+      fireEvent.pointerDown(mobileNav, { pointerId: 1, clientX: 29 });
+      fireEvent.pointerMove(mobileNav, { pointerId: 1, clientX: 139 });
     });
 
     // While scrubbing, pill follows fractional position and screen wrapper tracks sub-slot drag
     expect(activePill.style.transform).toContain("translate3d(220.00%");
-    expect(activePill.style.transform).toContain("scale(1.06)");
+    expect(activePill.style.transform).toContain("scale(1.16, 1.14)");
     expect(screenFollowWrapper.style.transform).toContain("translate3d(-11.2px");
 
     // Release pointer -> snaps to slot 2 (200%) and clears temporary drag offset
     act(() => {
-      fireEvent.pointerUp(mobileNav, { pointerId: 1, clientX: 141 });
+      fireEvent.pointerUp(mobileNav, { pointerId: 1, clientX: 139 });
     });
 
     expect(activePill.style.transform).toContain("translate3d(200.00%");

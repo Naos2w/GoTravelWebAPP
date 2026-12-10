@@ -185,49 +185,224 @@ body {
 }
 
 /* === Instagram / Threads Style Floating Dock === */
+/* === 3-Tier Liquid Glass (iOS 26/27) ===
+   Tier 1: universal crystal glass (Safari + all browsers)
+   Tier 2: .is-refracting, Chromium SVG backdrop refraction
+   Tier 0: accessibility solid fallback (reduced transparency / more contrast) */
+.lg-surface,
 .ios27-dock {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 12px 36px -4px rgba(0, 0, 0, 0.12);
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(255, 255, 255, 0.20) 100%
+  );
+  -webkit-backdrop-filter: blur(7px) saturate(190%) brightness(1.04);
+  backdrop-filter: blur(7px) saturate(190%) brightness(1.04);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+    inset 1.5px 0 1px -1px rgba(255, 255, 255, 0.55),
+    inset -1.5px 0 1px -1px rgba(255, 255, 255, 0.45),
+    inset 0 -8px 14px -8px rgba(26, 29, 35, 0.14),
+    0 10px 28px -6px rgba(26, 29, 35, 0.18),
+    0 2px 6px rgba(26, 29, 35, 0.08);
 }
+.dark .lg-surface,
 .dark .ios27-dock {
-  background: rgba(24, 24, 27, 0.80);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 16px 40px -6px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(16, 20, 30, 0.24) 50%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.32),
+    inset 1.5px 0 1px -1px rgba(255, 255, 255, 0.18),
+    inset -1.5px 0 1px -1px rgba(255, 255, 255, 0.14),
+    inset 0 -8px 14px -8px rgba(0, 0, 0, 0.45),
+    0 14px 34px -8px rgba(0, 0, 0, 0.6),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+}
+/* 1px diagonal prism bevel border */
+.lg-surface::before,
+.ios27-dock::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(255, 255, 255, 0.10) 32%,
+    rgba(255, 255, 255, 0.04) 62%,
+    rgba(255, 255, 255, 0.70) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  z-index: 0;
+}
+.dark .lg-surface::before,
+.dark .ios27-dock::before {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.04) 32%,
+    rgba(255, 255, 255, 0.02) 62%,
+    rgba(255, 255, 255, 0.32) 100%
+  );
+}
+.lg-capsule {
+  border-radius: 9999px;
+}
+.lg-orb {
+  border-radius: 9999px;
+  aspect-ratio: 1 / 1;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lg-orb:active {
+  transform: scale(0.92);
+}
+
+/* Tier 2: Chromium-only SVG displacement refraction */
+.lg-surface.is-refracting {
+  -webkit-backdrop-filter: url(#lg-refract-bar) blur(1px) saturate(195%) brightness(1.04);
+  backdrop-filter: url(#lg-refract-bar) blur(1px) saturate(195%) brightness(1.04);
+}
+.lg-orb.is-refracting {
+  -webkit-backdrop-filter: url(#lg-refract-orb) blur(1px) saturate(195%) brightness(1.04);
+  backdrop-filter: url(#lg-refract-orb) blur(1px) saturate(195%) brightness(1.04);
 }
 
 /* Instagram / Threads Style Selected Pill */
+/* Loupe active pill: clear crystal droplet */
 .dock-pill-active {
-  background: rgba(15, 23, 42, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 2px 8px rgba(15, 23, 42, 0.06);
-  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, box-shadow 0.25s ease;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.16) 55%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -3px 6px -2px rgba(26, 29, 35, 0.10),
+    0 3px 10px rgba(26, 29, 35, 0.12);
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.25s ease,
+    background 0.25s ease,
+    box-shadow 0.25s ease;
   will-change: transform;
 }
 .dark .dock-pill-active {
-  background: rgba(255, 255, 255, 0.16);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.4);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(255, 255, 255, 0.07) 55%,
+    rgba(255, 255, 255, 0.16) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.5),
+    inset 0 -3px 6px -2px rgba(0, 0, 0, 0.4),
+    0 4px 12px rgba(0, 0, 0, 0.4);
 }
 .dock-pill-scrubbing {
-  transition: transform 0.05s linear, background-color 0.2s ease, box-shadow 0.2s ease !important;
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.95), 0 6px 16px rgba(15, 23, 42, 0.12);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.04) 50%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    inset 0 -4px 8px -3px rgba(26, 29, 35, 0.12),
+    0 8px 18px rgba(26, 29, 35, 0.16);
+  transition:
+    transform 0.08s linear,
+    opacity 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease !important;
 }
 .dark .dock-pill-scrubbing {
-  background: rgba(255, 255, 255, 0.24);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.38), 0 6px 20px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.04) 50%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.6),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    inset 0 -4px 8px -3px rgba(0, 0, 0, 0.45),
+    0 8px 22px rgba(0, 0, 0, 0.55);
+}
+
+/* Tier 0: accessibility fallback, solid high-contrast surfaces */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .lg-surface,
+  .ios27-dock,
+  .lg-surface.is-refracting,
+  .lg-orb.is-refracting {
+    background: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: 1px solid rgba(26, 29, 35, 0.45);
+    box-shadow: 0 4px 14px rgba(26, 29, 35, 0.18);
+  }
+  .dark .lg-surface,
+  .dark .ios27-dock {
+    background: #14171f;
+    border: 1px solid rgba(236, 239, 244, 0.55);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+  }
+  .lg-surface::before,
+  .ios27-dock::before {
+    display: none;
+  }
+  .dock-pill-active,
+  .dock-pill-scrubbing {
+    background: rgb(var(--ns-blue-rgb) / 0.16);
+    border: 1px solid rgb(var(--ns-blue-rgb) / 0.6);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-pill-active,
+  .dock-pill-scrubbing,
+  .lg-orb {
+    transition: none !important;
+  }
+  .dock-pill-active,
+  .dock-pill-scrubbing {
+    will-change: auto;
+  }
+  .lg-orb:active {
+    transform: none;
+  }
 }
 
 /* Flat Indicator for desktop tabs */
 .ios27-dock-active {
-  background: rgba(0, 122, 255, 0.10);
-  border: 1px solid rgba(0, 122, 255, 0.20);
+  background: rgb(var(--ns-blue-rgb) / 0.12);
+  border: 1px solid rgb(var(--ns-blue-rgb) / 0.20);
 }
 .dark .ios27-dock-active {
-  background: rgba(0, 122, 255, 0.18);
-  border: 1px solid rgba(0, 122, 255, 0.30);
+  background: rgb(var(--ns-blue-rgb) / 0.12);
+  border: 1px solid rgb(var(--ns-blue-rgb) / 0.20);
 }
 
 .glass {
