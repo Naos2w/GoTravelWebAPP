@@ -412,9 +412,9 @@ describe("App Component (Smoke Test)", () => {
 
     vi.spyOn(mobileNav, "getBoundingClientRect").mockReturnValue({
       left: 0,
-      width: 258,
+      width: 252,
       top: 0,
-      right: 258,
+      right: 252,
       bottom: 56,
       height: 56,
       x: 0,
@@ -422,25 +422,40 @@ describe("App Component (Smoke Test)", () => {
       toJSON: () => ({}),
     } as DOMRect);
 
-    // 5-tab capsule: slot width = (258 - 8) / 5 = 50px.
-    // Start on slot 0 (clientX = 29) -> drag to slot 2.2 (clientX = 139, checklist)
+    // Unified 6-slot capsule (5 tabs + profile): slot width = (252 - 12) / 6 = 40px.
+    expect(screen.getByTestId("mobile-dock-profile-btn")).toBeInTheDocument();
+    expect(screen.queryByTestId("mobile-dock-droplet")).not.toBeInTheDocument();
+    expect(activePill).toHaveClass("opacity-100");
+
+    // Start on slot 0 (clientX = 26) -> drag to slot 2.2 (clientX = 114, checklist)
     act(() => {
-      fireEvent.pointerDown(mobileNav, { pointerId: 1, clientX: 29 });
-      fireEvent.pointerMove(mobileNav, { pointerId: 1, clientX: 139 });
+      fireEvent.pointerDown(mobileNav, { pointerId: 1, clientX: 26 });
+      fireEvent.pointerMove(mobileNav, { pointerId: 1, clientX: 114 });
     });
 
-    // While scrubbing, pill follows fractional position and screen wrapper tracks sub-slot drag
+    // While scrubbing: resting pill fades, droplet follows the pointer, screen wrapper tracks sub-slot drag
     expect(activePill.style.transform).toContain("translate3d(220.00%");
-    expect(activePill.style.transform).toContain("scale(1.16, 1.14)");
+    expect(activePill).toHaveClass("opacity-0");
+    const droplet = screen.getByTestId("mobile-dock-droplet");
+    expect(droplet).toHaveClass("rounded-full", "pointer-events-none", "z-20");
+    // uCenter = 6 + 2.7 * 40 = 114; dropletWidth = 40 + 8 = 48
+    expect(droplet.style.transform).toContain("translate3d(90.00px");
+    expect(droplet.style.width).toBe("48px");
+    const mirror = screen.getByTestId("mobile-dock-droplet-mirror");
+    // worldTx = 48 / 2 - 114 * 1.18 = -110.52
+    expect(mirror.style.transform).toContain("translate3d(-110.52px");
+    expect(mirror.style.transform).toContain("scale(1.18)");
     expect(screenFollowWrapper.style.transform).toContain("translate3d(-11.2px");
 
-    // Release pointer -> snaps to slot 2 (200%) and clears temporary drag offset
+    // Release pointer -> snaps to slot 2 (200%), droplet disappears, drag offset clears
     act(() => {
-      fireEvent.pointerUp(mobileNav, { pointerId: 1, clientX: 139 });
+      fireEvent.pointerUp(mobileNav, { pointerId: 1, clientX: 114 });
     });
 
     expect(activePill.style.transform).toContain("translate3d(200.00%");
     expect(activePill.style.transform).toContain("scale(1)");
+    expect(activePill).toHaveClass("opacity-100");
+    expect(screen.queryByTestId("mobile-dock-droplet")).not.toBeInTheDocument();
     expect(screenFollowWrapper.style.transform).toBe("");
   });
 

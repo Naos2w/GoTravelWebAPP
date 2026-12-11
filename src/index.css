@@ -184,214 +184,154 @@ body {
   background-size: 16px 16px;
 }
 
-/* === Instagram / Threads Style Floating Dock === */
-/* === 3-Tier Liquid Glass (iOS 26/27) ===
-   Tier 1: universal crystal glass (Safari + all browsers)
-   Tier 2: .is-refracting, Chromium SVG backdrop refraction
+/* === Quiet Smoked Watery Glass Dock (iOS 27) ===
+   One backdrop-filter per glass surface; never nested.
+   Tier 1: smoked glass dock + popover
    Tier 0: accessibility solid fallback (reduced transparency / more contrast) */
-.lg-surface,
 .ios27-dock {
   position: relative;
   isolation: isolate;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.28) 0%,
-    rgba(255, 255, 255, 0.12) 50%,
-    rgba(255, 255, 255, 0.20) 100%
-  );
-  -webkit-backdrop-filter: blur(7px) saturate(190%) brightness(1.04);
-  backdrop-filter: blur(7px) saturate(190%) brightness(1.04);
-  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(20px) saturate(175%);
+  backdrop-filter: blur(20px) saturate(175%);
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
-    inset 1.5px 0 1px -1px rgba(255, 255, 255, 0.55),
-    inset -1.5px 0 1px -1px rgba(255, 255, 255, 0.45),
-    inset 0 -8px 14px -8px rgba(26, 29, 35, 0.14),
-    0 10px 28px -6px rgba(26, 29, 35, 0.18),
-    0 2px 6px rgba(26, 29, 35, 0.08);
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -0.5px 0 rgba(15, 23, 42, 0.06),
+    0 0 0 0.5px rgba(15, 23, 42, 0.08),
+    0 12px 32px -6px rgba(15, 23, 42, 0.12);
 }
-.dark .lg-surface,
 .dark .ios27-dock {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.12) 0%,
-    rgba(16, 20, 30, 0.24) 50%,
-    rgba(255, 255, 255, 0.07) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(30, 32, 36, 0.68);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  backdrop-filter: blur(20px) saturate(165%);
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.32),
-    inset 1.5px 0 1px -1px rgba(255, 255, 255, 0.18),
-    inset -1.5px 0 1px -1px rgba(255, 255, 255, 0.14),
-    inset 0 -8px 14px -8px rgba(0, 0, 0, 0.45),
-    0 14px 34px -8px rgba(0, 0, 0, 0.6),
-    0 2px 6px rgba(0, 0, 0, 0.3);
-}
-/* 1px diagonal prism bevel border */
-.lg-surface::before,
-.ios27-dock::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  pointer-events: none;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.95) 0%,
-    rgba(255, 255, 255, 0.10) 32%,
-    rgba(255, 255, 255, 0.04) 62%,
-    rgba(255, 255, 255, 0.70) 100%
-  );
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  z-index: 0;
-}
-.dark .lg-surface::before,
-.dark .ios27-dock::before {
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.55) 0%,
-    rgba(255, 255, 255, 0.04) 32%,
-    rgba(255, 255, 255, 0.02) 62%,
-    rgba(255, 255, 255, 0.32) 100%
-  );
-}
-.lg-capsule {
-  border-radius: 9999px;
-}
-.lg-orb {
-  border-radius: 9999px;
-  aspect-ratio: 1 / 1;
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.lg-orb:active {
-  transform: scale(0.92);
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.05),
+    0 0 0 0.5px rgba(255, 255, 255, 0.10),
+    0 14px 36px -6px rgba(0, 0, 0, 0.58);
 }
 
-/* Tier 2: Chromium-only SVG displacement refraction */
-.lg-surface.is-refracting {
-  -webkit-backdrop-filter: url(#lg-refract-bar) blur(1px) saturate(195%) brightness(1.04);
-  backdrop-filter: url(#lg-refract-bar) blur(1px) saturate(195%) brightness(1.04);
+/* Profile popover: same watery smoked glass */
+.ios27-dock-popover {
+  background: rgba(255, 255, 255, 0.78);
+  -webkit-backdrop-filter: blur(20px) saturate(175%);
+  backdrop-filter: blur(20px) saturate(175%);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.96),
+    0 0 0 0.5px rgba(15, 23, 42, 0.08),
+    0 16px 40px -8px rgba(15, 23, 42, 0.16);
 }
-.lg-orb.is-refracting {
-  -webkit-backdrop-filter: url(#lg-refract-orb) blur(1px) saturate(195%) brightness(1.04);
-  backdrop-filter: url(#lg-refract-orb) blur(1px) saturate(195%) brightness(1.04);
+.dark .ios27-dock-popover {
+  background: rgba(30, 32, 36, 0.74);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  backdrop-filter: blur(20px) saturate(165%);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.20),
+    0 0 0 0.5px rgba(255, 255, 255, 0.10),
+    0 18px 44px -8px rgba(0, 0, 0, 0.62);
 }
 
-/* Instagram / Threads Style Selected Pill */
-/* Loupe active pill: clear crystal droplet */
+/* Quiet resting pill behind the active icon */
 .dock-pill-active {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.55) 0%,
-    rgba(255, 255, 255, 0.16) 55%,
-    rgba(255, 255, 255, 0.34) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
-    inset 0 -3px 6px -2px rgba(26, 29, 35, 0.10),
-    0 3px 10px rgba(26, 29, 35, 0.12);
+  background: rgba(15, 23, 42, 0.07);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.7);
   transition:
     transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.25s ease,
-    background 0.25s ease,
-    box-shadow 0.25s ease;
+    opacity 0.2s ease;
   will-change: transform;
 }
 .dark .dock-pill-active {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.26) 0%,
-    rgba(255, 255, 255, 0.07) 55%,
-    rgba(255, 255, 255, 0.16) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.26);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.5),
-    inset 0 -3px 6px -2px rgba(0, 0, 0, 0.4),
-    0 4px 12px rgba(0, 0, 0, 0.4);
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
 }
-.dock-pill-scrubbing {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.28) 0%,
-    rgba(255, 255, 255, 0.04) 50%,
-    rgba(255, 255, 255, 0.22) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow:
-    inset 0 2px 1px rgba(255, 255, 255, 1),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
-    inset 0 -4px 8px -3px rgba(26, 29, 35, 0.12),
-    0 8px 18px rgba(26, 29, 35, 0.16);
+.dock-pill-active.is-scrubbing {
   transition:
     transform 0.08s linear,
-    opacity 0.2s ease,
-    background 0.2s ease,
-    box-shadow 0.2s ease !important;
+    opacity 0.2s ease;
 }
-.dark .dock-pill-scrubbing {
+
+/* Watery magnifier droplet shown while scrubbing. No backdrop-filter: it sits
+   above the dock's own glass and must never nest. Its near-opaque body hides
+   the 1x icons beneath so the 1.18x mirror reads cleanly. */
+.dock-droplet {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.28) 0%,
-    rgba(255, 255, 255, 0.04) 50%,
-    rgba(255, 255, 255, 0.22) 100%
+    rgba(255, 255, 255, 0.99) 0%,
+    rgba(244, 246, 249, 0.97) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.6);
   box-shadow:
-    inset 0 2px 1px rgba(255, 255, 255, 0.6),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
-    inset 0 -4px 8px -3px rgba(0, 0, 0, 0.45),
-    0 8px 22px rgba(0, 0, 0, 0.55);
+    inset 0 1px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -0.5px 0 rgba(15, 23, 42, 0.06),
+    0 0 0 0.5px rgba(15, 23, 42, 0.10),
+    0 6px 16px -4px rgba(15, 23, 42, 0.18);
+  will-change: transform;
+  animation: dock-droplet-in 0.16s ease-out;
+}
+.dark .dock-droplet {
+  background: linear-gradient(
+    180deg,
+    rgba(62, 66, 74, 0.98) 0%,
+    rgba(48, 51, 58, 0.98) 100%
+  );
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.52),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.06),
+    0 0 0 0.5px rgba(255, 255, 255, 0.14),
+    0 8px 20px -4px rgba(0, 0, 0, 0.55);
+}
+@keyframes dock-droplet-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* Tier 0: accessibility fallback, solid high-contrast surfaces */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .lg-surface,
   .ios27-dock,
-  .lg-surface.is-refracting,
-  .lg-orb.is-refracting {
+  .ios27-dock-popover {
     background: #ffffff;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    border: 1px solid rgba(26, 29, 35, 0.45);
-    box-shadow: 0 4px 14px rgba(26, 29, 35, 0.18);
+    box-shadow:
+      0 0 0 1px rgba(26, 29, 35, 0.45),
+      0 4px 14px rgba(26, 29, 35, 0.18);
   }
-  .dark .lg-surface,
-  .dark .ios27-dock {
+  .dark .ios27-dock,
+  .dark .ios27-dock-popover {
     background: #14171f;
-    border: 1px solid rgba(236, 239, 244, 0.55);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
-  }
-  .lg-surface::before,
-  .ios27-dock::before {
-    display: none;
-  }
-  .dock-pill-active,
-  .dock-pill-scrubbing {
-    background: rgb(var(--ns-blue-rgb) / 0.16);
-    border: 1px solid rgb(var(--ns-blue-rgb) / 0.6);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    box-shadow: none;
+    box-shadow:
+      0 0 0 1px rgba(236, 239, 244, 0.55),
+      0 4px 14px rgba(0, 0, 0, 0.6);
+  }
+  .dock-pill-active,
+  .dark .dock-pill-active {
+    background: rgb(var(--ns-blue-rgb) / 0.16);
+    box-shadow: inset 0 0 0 1px rgb(var(--ns-blue-rgb) / 0.6);
+  }
+  .dock-droplet {
+    background: #ffffff;
+    box-shadow: 0 0 0 1px rgba(26, 29, 35, 0.6);
+  }
+  .dark .dock-droplet {
+    background: #1b1f2a;
+    box-shadow: 0 0 0 1px rgba(236, 239, 244, 0.6);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .dock-pill-active,
-  .dock-pill-scrubbing,
-  .lg-orb {
+  .dock-pill-active.is-scrubbing {
     transition: none !important;
-  }
-  .dock-pill-active,
-  .dock-pill-scrubbing {
     will-change: auto;
   }
-  .lg-orb:active {
-    transform: none;
+  .dock-droplet {
+    animation: none;
+    will-change: auto;
   }
 }
 
