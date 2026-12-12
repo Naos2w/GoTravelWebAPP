@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   canUseChromiumSvgBackdropRefraction,
+  generateDropletSdfDataUrl,
   generateRoundedRectSdfDataUrl,
 } from "../../src/shared/services/liquidGlassService";
 
@@ -110,5 +111,61 @@ describe("generateRoundedRectSdfDataUrl", () => {
     // Top rim: pushed inward (+y) => G > 128
     const t = at(w / 2, 1);
     expect(data[t + 1]).toBeGreaterThan(128);
+  });
+});
+
+describe("generateDropletSdfDataUrl", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const capture = () => {
+    let captured: ImageData | null = null;
+    const ctx = {
+      createImageData: (cw: number, ch: number) =>
+        ({
+          width: cw,
+          height: ch,
+          data: new Uint8ClampedArray(cw * ch * 4),
+        }) as ImageData,
+      putImageData: (img: ImageData) => {
+        captured = img;
+      },
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      ctx as unknown as CanvasRenderingContext2D
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(
+      "data:image/png;base64,AAAA"
+    );
+    return () => (captured as unknown as ImageData).data;
+  };
+
+  it("returns null safely when the 2d context is unavailable (jsdom)", () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    expect(generateDropletSdfDataUrl()).toBeNull();
+  });
+
+  it("pinches inward by default: left rim R < 128, top rim G < 128, neutral center", () => {
+    const data = capture();
+    expect(generateDropletSdfDataUrl(86, 66, 33, 24, true)).toBe(
+      "data:image/png;base64,AAAA"
+    );
+    const d = data();
+    const at = (x: number, y: number) => (y * 86 + x) * 4;
+    const l = at(1, 33);
+    expect(d[l]).toBeLessThan(128);
+    const t = at(43, 1);
+    expect(d[t + 1]).toBeLessThan(128);
+    const c = at(43, 33);
+    expect([d[c], d[c + 1]]).toEqual([128, 128]);
+  });
+
+  it("pinchInward = false flips the rim vectors (R > 128 on the left rim)", () => {
+    const data = capture();
+    generateDropletSdfDataUrl(86, 66, 33, 24, false);
+    const d = data();
+    expect(d[(33 * 86 + 1) * 4]).toBeGreaterThan(128);
+    expect(d[(1 * 86 + 43) * 4 + 1]).toBeGreaterThan(128);
   });
 });

@@ -184,34 +184,33 @@ body {
   background-size: 16px 16px;
 }
 
-/* === Quiet Smoked Watery Glass Dock (iOS 27) ===
-   One backdrop-filter per glass surface; never nested.
-   Tier 1: smoked glass dock + popover
+/* === v6.5 Pure Achromatic Liquid Glass Dock (iOS 27) ===
+   See-through dock bar + a SIBLING protruding crystal droplet. Each glass
+   surface owns exactly one backdrop-filter; they are never nested.
+   Tier 1: see-through glass   Tier 2: Chromium SVG refraction (.has-sdf)
    Tier 0: accessibility solid fallback (reduced transparency / more contrast) */
 .ios27-dock {
   position: relative;
   isolation: isolate;
-  background: rgba(255, 255, 255, 0.72);
-  -webkit-backdrop-filter: blur(20px) saturate(175%);
-  backdrop-filter: blur(20px) saturate(175%);
+  background: rgba(255, 255, 255, 0.42);
+  -webkit-backdrop-filter: blur(14px) saturate(190%);
+  backdrop-filter: blur(14px) saturate(190%);
   box-shadow:
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.96),
-    inset 0 -0.5px 0 rgba(15, 23, 42, 0.06),
-    0 0 0 0.5px rgba(15, 23, 42, 0.08),
-    0 12px 32px -6px rgba(15, 23, 42, 0.12);
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.85),
+    0 0 0 0.5px rgba(15, 23, 42, 0.10),
+    0 10px 28px -8px rgba(15, 23, 42, 0.14);
 }
 .dark .ios27-dock {
-  background: rgba(30, 32, 36, 0.68);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  backdrop-filter: blur(20px) saturate(165%);
+  background: rgba(28, 30, 35, 0.38);
+  -webkit-backdrop-filter: blur(14px) saturate(190%);
+  backdrop-filter: blur(14px) saturate(190%);
   box-shadow:
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.20),
-    inset 0 -0.5px 0 rgba(255, 255, 255, 0.05),
-    0 0 0 0.5px rgba(255, 255, 255, 0.10),
-    0 14px 36px -6px rgba(0, 0, 0, 0.58);
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.18),
+    0 0 0 0.5px rgba(255, 255, 255, 0.12),
+    0 12px 32px -8px rgba(0, 0, 0, 0.5);
 }
 
-/* Profile popover: same watery smoked glass */
+/* Profile popover: matching smoked glass */
 .ios27-dock-popover {
   background: rgba(255, 255, 255, 0.78);
   -webkit-backdrop-filter: blur(20px) saturate(175%);
@@ -229,6 +228,24 @@ body {
     inset 0 0.5px 0 rgba(255, 255, 255, 0.20),
     0 0 0 0.5px rgba(255, 255, 255, 0.10),
     0 18px 44px -8px rgba(0, 0, 0, 0.62);
+}
+
+/* Soft bottom scroll fade: scrolling cards stay clearly visible behind glass */
+.mobile-dock-edge-fade {
+  background: linear-gradient(
+    to top,
+    rgba(245, 246, 248, 0.4) 0%,
+    rgba(245, 246, 248, 0.18) 45%,
+    rgba(245, 246, 248, 0) 100%
+  );
+}
+.dark .mobile-dock-edge-fade {
+  background: linear-gradient(
+    to top,
+    rgba(11, 13, 17, 0.4) 0%,
+    rgba(11, 13, 17, 0.18) 45%,
+    rgba(11, 13, 17, 0) 100%
+  );
 }
 
 /* Quiet resting pill behind the active icon */
@@ -250,42 +267,100 @@ body {
     opacity 0.2s ease;
 }
 
-/* Watery magnifier droplet shown while scrubbing. No backdrop-filter: it sits
-   above the dock's own glass and must never nest. Its near-opaque body hides
-   the 1x icons beneath so the 1.18x mirror reads cleanly. */
+/* Pure achromatic crystal droplet (scrubbing). Transform / opacity / clip are
+   driven by the spring loop in FloatingDock.tsx. Zero colour tints. */
 .dock-droplet {
+  position: absolute;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.99) 0%,
-    rgba(244, 246, 249, 0.97) 100%
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.04) 50%,
+    rgba(255, 255, 255, 0.16) 100%
   );
+  -webkit-backdrop-filter: blur(1.5px) saturate(190%) brightness(1.06);
+  backdrop-filter: blur(1.5px) saturate(190%) brightness(1.06);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.98),
-    inset 0 -0.5px 0 rgba(15, 23, 42, 0.06),
-    0 0 0 0.5px rgba(15, 23, 42, 0.10),
-    0 6px 16px -4px rgba(15, 23, 42, 0.18);
-  will-change: transform;
-  animation: dock-droplet-in 0.16s ease-out;
+    0 0 0 0.5px rgba(15, 23, 42, 0.12),
+    0 8px 18px -6px rgba(15, 23, 42, 0.20);
+  will-change: transform, opacity;
 }
 .dark .dock-droplet {
   background: linear-gradient(
     180deg,
-    rgba(62, 66, 74, 0.98) 0%,
-    rgba(48, 51, 58, 0.98) 100%
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(255, 255, 255, 0.015) 50%,
+    rgba(255, 255, 255, 0.06) 100%
   );
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.52),
-    inset 0 -0.5px 0 rgba(255, 255, 255, 0.06),
     0 0 0 0.5px rgba(255, 255, 255, 0.14),
-    0 8px 20px -4px rgba(0, 0, 0, 0.55);
+    0 10px 22px -6px rgba(0, 0, 0, 0.55);
 }
-@keyframes dock-droplet-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+.dock-droplet.has-sdf {
+  -webkit-backdrop-filter: url(#lg-droplet-refract) blur(0.4px) saturate(195%)
+    brightness(1.07);
+  backdrop-filter: url(#lg-droplet-refract) blur(0.4px) saturate(195%)
+    brightness(1.07);
+}
+/* Razor-thin 1px diagonal-corner specular rim */
+.dock-droplet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(255, 255, 255, 0) 26%,
+    rgba(255, 255, 255, 0) 74%,
+    rgba(255, 255, 255, 0.6) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.dark .dock-droplet::before {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0) 26%,
+    rgba(255, 255, 255, 0) 74%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+}
+/* Subtle colourless top sheen that drifts with velocity (--glint-x) */
+.dock-droplet::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  left: 16%;
+  right: 16%;
+  top: 4px;
+  height: 8px;
+  border-radius: 999px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.4) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translateX(calc(var(--glint-x, 0) * 14px));
+}
+.dark .dock-droplet::after {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.2) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
 }
 
 /* Tier 0: accessibility fallback, solid high-contrast surfaces */
@@ -308,18 +383,30 @@ body {
       0 0 0 1px rgba(236, 239, 244, 0.55),
       0 4px 14px rgba(0, 0, 0, 0.6);
   }
+  .mobile-dock-edge-fade,
+  .dark .mobile-dock-edge-fade {
+    background: none;
+  }
   .dock-pill-active,
   .dark .dock-pill-active {
     background: rgb(var(--ns-blue-rgb) / 0.16);
     box-shadow: inset 0 0 0 1px rgb(var(--ns-blue-rgb) / 0.6);
   }
-  .dock-droplet {
+  .dock-droplet,
+  .dock-droplet.has-sdf {
     background: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     box-shadow: 0 0 0 1px rgba(26, 29, 35, 0.6);
   }
-  .dark .dock-droplet {
+  .dark .dock-droplet,
+  .dark .dock-droplet.has-sdf {
     background: #1b1f2a;
     box-shadow: 0 0 0 1px rgba(236, 239, 244, 0.6);
+  }
+  .dock-droplet::before,
+  .dock-droplet::after {
+    display: none;
   }
 }
 
@@ -330,8 +417,10 @@ body {
     will-change: auto;
   }
   .dock-droplet {
-    animation: none;
     will-change: auto;
+  }
+  .dock-droplet::after {
+    transform: none;
   }
 }
 

@@ -42,13 +42,17 @@ export const canUseChromiumSvgBackdropRefraction = (): boolean => {
  * Rounded-rect SDF displacement map as a PNG data URL.
  * Center is neutral (R=G=128); inside the `bezelPx` rim, pixels are pushed along
  * the inward normal with quadratic falloff toward the edge.
+ * With `pinchInward` the rim vectors are flipped (R = 128 + sign * nx * mag * 127,
+ * nx = outward normal): the lens samples from outside the rim so the content
+ * is pinched inward, like a convex water droplet.
  * Returns null when canvas/2d context is unavailable.
  */
 export const generateRoundedRectSdfDataUrl = (
   width: number,
   height: number,
   radius: number,
-  bezelPx = 14
+  bezelPx = 14,
+  pinchInward = false
 ): string | null => {
   if (typeof document === "undefined") return null;
   const w = Math.max(1, Math.round(width));
@@ -71,6 +75,7 @@ export const generateRoundedRectSdfDataUrl = (
   const hy = h / 2;
   const image = ctx.createImageData(w, h);
   const data = image.data;
+  const sign = pinchInward ? 1 : -1;
 
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -103,8 +108,8 @@ export const generateRoundedRectSdfDataUrl = (
         gy *= Math.sign(py) || 1;
         const t = 1 - -sd / bezel; // 0 at bezel inner edge -> 1 at rim
         const mag = t * t;
-        dx = -gx * mag;
-        dy = -gy * mag;
+        dx = sign * gx * mag;
+        dy = sign * gy * mag;
       }
 
       const i = (y * w + x) * 4;
@@ -122,3 +127,13 @@ export const generateRoundedRectSdfDataUrl = (
     return null;
   }
 };
+
+/** Pill-shaped water-droplet displacement map (inward-pinching by default). */
+export const generateDropletSdfDataUrl = (
+  width = 86,
+  height = 66,
+  radius = 33,
+  bezelPx = 24,
+  pinchInward = true
+): string | null =>
+  generateRoundedRectSdfDataUrl(width, height, radius, bezelPx, pinchInward);
