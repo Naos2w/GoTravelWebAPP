@@ -21,13 +21,6 @@ concurrency:
   group: gotravel-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-
-concurrency:
-  group: gotravel-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   ci-pipeline:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
