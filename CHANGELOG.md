@@ -7,6 +7,102 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v1.6.0] - 2026-11-23
+
+### ✨ 智慧旅程、路徑式路由與記帳匯率全面升級 (Smart Trip, Path Router & Currency Upgrade)
+
+#### Added
+- **🎨 Flighty × Apple Wallet 精品視覺與手機操作優化**：
+  - 手機底部導航列支援按住滑動跟手切換（Dock Scrubbing）。
+  - 全新深色藍灰底圖與發光航線視覺。
+  - 行動端航班編輯與行程時間軸微調。
+- **🧠 智慧旅程功能擴充**：
+  - **天氣預報**：整合 Open-Meteo 免費每日天氣預報徽章。
+  - **行程重排**：行程拖曳／手機重排後自動順延時間（`itineraryReorderService`）。
+  - **多人分帳**：支援多人 AA 分帳與 Splitwise 最小化平帳結算（`splitwiseService`）。
+  - **行李清單**：一鍵智慧行李待辦範本庫。
+  - **PWA**：支援 PWA 獨立應用與離線 Service Worker。
+- **🧭 路徑式 URL Router**：
+  - 支援 `/`、`/trips`、`/trips/:tripId` 路徑，舊版 `/?tripId=` 連結自動轉址。
+  - 新增 Vercel / Netlify SPA 重寫設定。
+- **💱 記帳即時匯率轉換**：
+  - 串接 `open.er-api.com`，含 6 小時快取與離線備援。
+  - 擴充至 12 種常用旅遊幣別。
+  - 支出與機票歷史匯率永久鎖定，不受後續匯率波動影響。
+  - 總花費卡片新增幣別切換膠囊，表單記憶上次使用的幣別。
+
+#### Fixed
+- **🔐 登入重新導向**：OAuth / Magic Link 登入的 `redirectTo` 改用乾淨 origin 並保留深層連結 `tripId`，避免跨環境被導回 Prod。
+- **🗺️ 地圖平滑縮放與路線穩定度**：
+  - 改用 Leaflet Canvas Renderer 與 React-Leaflet v5 `pathOptions`。
+  - OSRM 路線分批漸進載入，近距點平移無彈跳。
+- **🛣️ 路網服務**：
+  - 改接 FOSSGIS / OpenStreetMap Germany 真正分流的 `routed-foot` / `routed-bike` / `routed-car` OSRM 路網。
+  - 加入 0 距離退化路線防護與圖釘端點吸附。
+  - 車道離景點超過 200m 時自動改試步行路網。
+
+#### Testing
+- **🧪 測試套件擴充**：
+  - 涵蓋 `routerService`、`exchangeRateService`、`splitwiseService`、`itineraryReorderService`、`weatherService` 與策馬特／阿彭策爾地圖回歸測試。
+  - 全專案自動化測試套件擴充至 **26 個檔案、141 項測試 100% 通過**。
+
+---
+
+## [v1.5.1] - 2026-10-14
+
+### 💎 Header & Footer 跨裝置極簡現代化 (Instagram/iOS Style Modernization)
+
+#### Added & Improved
+- **行動端底欄個人頭像整合 (Instagram-Style Mobile Dock Avatar)**：
+  - 行動端懸浮導航列（Dock）最右側新增第 6 個標籤：個人圓形大頭貼（未登入為極簡圖示），點擊時平滑向上展開 Liquid Glass 浮動功能選單（向上彈出 Action Sheet）。
+  - 行動端頂部 Header 徹底解放：僅保留 `[返回鍵]`、`[旅程名稱 & 目的地]` 與 `[分享鍵]`，旅程名稱享用 100% 橫向呼吸空間，絕不被截斷。
+  - 桌面端與大螢幕（`md:` 以上）自動無縫保留在頂部 Header 右側，兼顧各裝置操作習慣。
+- **動態頂部狀態微膠囊 (Dynamic Header Pill - 僅限較寬裝置)**：
+  - 在較寬螢幕的旅程目的地旁新增極簡動態同步狀態（`● 即時同步`），手機端維持極致乾淨不顯示，杜絕多餘視覺干擾。
+- **分頁平滑轉場微動態 (Smooth Tab View Transitions)**：
+  - 各分頁（Dashboard、Itinerary、Checklist、Expenses、Flights）切換時採用平滑的淡入向上滑動動態（`animate-in fade-in slide-in-from-bottom-2 duration-200`），操作順暢如 Native App。
+  - 底欄圖示按鈕加入 Apple 觸感縮放動態（`active:scale-90`）。
+- **🧪 測試套件擴充**：
+  - `test/smoke/App.smoke.test.tsx` 擴充行動端 Dock 頭像開合向上彈出選單測試。
+  - 全專案測試套件擴充至 **21 個檔案、103 項測試 100% 通過**。
+
+---
+
+## [v1.5.0] - 2026-10-05
+
+### 📱 各模組 iOS 18 風格重構與手機原生功能聯動 (iOS 18 UI/UX & Native Apple Integrations)
+
+#### Added
+- **📲 手機原生功能聯動 (iOS Native Integrations)**：
+  - **一鍵匯出至 iOS 備忘錄 (`Apple Notes`)**：
+    - 建立 `services/exportService.ts`，整合 Web Share API，在 iPhone Safari 點擊直接彈出 iOS 系統原生 Share Sheet，點選「備忘錄」自動排版寫入。
+    - 生成排版精緻的旅行筆記：含目的地、日期、航班代號與起降航廈、每日時間軸景點、行李打勾清單與預算開銷。
+    - 非 Safari 或不支援環境自動無縫回退為「一鍵複製 Markdown 格式」，可直接貼入 Apple Notes、Notion 或 Obsidian。
+  - **加入 Apple / 系統行事曆 (`.ics` iCalendar)**：
+    - 動態生成 RFC 5545 標準 `.ics` 日曆資料，將旅程景點與航班起降時間打包，支援在 iPhone 點開一鍵「全部加入行事曆」，並自帶景點 GPS 座標、備註說明與出發前 30/120 分鐘鬧鈴通知。
+  - **iOS Action Sheet 匯出彈窗 (`components/ExportModal.tsx`)**：
+    - 旅程詳情頂部導航列新增「匯出」快捷按鈕，支援毛玻璃遮罩、流暢滑入動畫、選項卡片與 iPhone 小訣竅指引。
+- **🎨 各模組 iOS 18 風格 UI/UX 重構 (Native Apple HIG Aesthetics)**：
+  - **待辦清單 (Checklist - Apple Reminders 風格)**：
+    - 圓形空心 Checkbox 支援彈簧墨水填色微動態 (`active:scale-75`) 與平滑劃線漸隱。
+    - 淘汰過往未完成紅框警示，改用 Apple 質感 Inset Grouped 卡片與五大分類彩色圓形小徽章。
+    - 新增「全部 / 未完成 / 已完成」三態切換膠囊，以及常見行李推薦按鈕（護照、萬用轉接插頭、行動電源等一鍵加入）。
+  - **記帳與預算 (Expenses - Apple Wallet 風格)**：
+    - 頂部升級為 Apple Card 鈦金漸變磨砂卡片，支援高光漫射光暈，醒目顯示總開銷與機票/當地消費拆分。
+    - 類別統計採用 Apple Health 圓角進度長條與百分比膠囊。
+    - 交易紀錄採用 Inset Grouped Table 質感，金額使用 Tabular 等寬字體。
+  - **航班管理 (BoardingPass - Apple Wallet PKPass 風格)**：
+    - 電子登機證票卡加入 Apple Wallet PKPass 經典鋸齒撕票打孔邊緣、條碼與 QR Code 擬真排版。
+  - **行程與地圖 (Itinerary - Apple Maps 抽屜卡片)**：
+    - 天數切換器升級為 iOS 18 Segmented Control 膠囊切換與日期標註。
+    - 行動端地圖模式增強 Apple Maps 抽屜式卡片輪播與全螢幕展開/收合切換。
+- **🧪 測試套件擴充**：
+  - 新增 `test/unit/exportService.test.ts`（4 項測試，涵蓋 Markdown 生成、RFC 5545 日曆格式與 Web Share API fallback）。
+  - 新增 `test/smoke/ExportModal.smoke.test.tsx`（3 項測試）。
+  - 全專案測試套件擴充至 **21 個檔案、101 項測試 100% 通過**。
+
+---
+
 ## [v1.4.0] - 2026-10-04
 
 ### 🧳 旅程總覽管理全面優化與管理模式 (Your Trips UI/UX & Trip Management)
