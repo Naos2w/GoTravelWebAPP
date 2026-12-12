@@ -1,12 +1,12 @@
 import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { BudgetModal } from "../../components/BudgetModal";
-import { ShareModal } from "../../components/ShareModal";
-import { TripForm } from "../../components/TripForm";
-import { CustomDateTimeInput } from "../../components/CustomDateTimeInput";
-import { LocalizationProvider } from "../../contexts/LocalizationContext";
-import { Trip, User } from "../../types";
+import { BudgetModal } from "../../src/features/expenses/BudgetModal";
+import { ShareModal } from "../../src/features/trips/ShareModal";
+import { TripForm } from "../../src/features/trips/TripForm";
+import { CustomDateTimeInput } from "../../src/shared/components/CustomDateTimeInput";
+import { LocalizationProvider } from "../../src/shared/contexts/LocalizationContext";
+import { Trip, User } from "../../src/types";
 
 describe("Modals & Input Components Smoke Tests", () => {
   const mockUser: User = {
@@ -73,6 +73,9 @@ describe("Modals & Input Components Smoke Tests", () => {
       );
 
       expect(screen.getByText("collab@test.com")).toBeInTheDocument();
+      expect(
+        screen.getByText((text) => text.endsWith("/trips/5bf223d6-4053-4a75-a38f-1c51596b1c5c"))
+      ).toBeInTheDocument();
     });
   });
 
@@ -88,7 +91,8 @@ describe("Modals & Input Components Smoke Tests", () => {
       );
 
       expect(screen.getByText("新增旅程")).toBeInTheDocument();
-      expect(screen.getByPlaceholderText("KIX")).toBeInTheDocument();
+      // Quick Create is the default mode; see TripForm.smoke.test.tsx for full coverage
+      expect(screen.getByPlaceholderText("例如：東京 5 日遊")).toBeInTheDocument();
     });
   });
 
