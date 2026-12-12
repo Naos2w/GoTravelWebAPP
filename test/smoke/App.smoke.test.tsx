@@ -392,6 +392,19 @@ describe("App Component (Smoke Test)", () => {
     vi.mocked(getTrips).mockResolvedValue([mockTrip]);
     vi.mocked(getTripById).mockResolvedValue(mockTrip);
 
+    // Snap the droplet springs deterministically (prefers-reduced-motion)
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("prefers-reduced-motion"),
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    try {
     render(<App />);
 
     await waitFor(() => {
@@ -412,9 +425,9 @@ describe("App Component (Smoke Test)", () => {
 
     vi.spyOn(mobileNav, "getBoundingClientRect").mockReturnValue({
       left: 0,
-      width: 312,
+      width: 252,
       top: 0,
-      right: 312,
+      right: 252,
       bottom: 56,
       height: 56,
       x: 0,
@@ -422,25 +435,55 @@ describe("App Component (Smoke Test)", () => {
       toJSON: () => ({}),
     } as DOMRect);
 
-    // Start on slot 0 (clientX = 31) -> drag to slot 2.2 (clientX = 141, checklist)
+    // Unified 6-slot capsule (5 tabs + profile): slot width = (252 - 10) / 6 ≈ 40.33px.
+    const droplet = screen.getByTestId("mobile-dock-droplet");
+    const baseRow = screen.getByTestId("mobile-dock-base-row");
+    expect(screen.getByTestId("mobile-dock-profile-btn")).toBeInTheDocument();
+    // Droplet is a SIBLING of <nav> (never nested -> zero nested backdrop-filter), hidden at rest
+    expect(droplet.parentElement).toBe(mobileNav.parentElement);
+    expect(mobileNav.contains(droplet)).toBe(false);
+    expect(droplet).toHaveClass("w-[86px]", "h-[66px]", "rounded-full", "pointer-events-none", "z-20");
+    expect(droplet.dataset.open).toBe("false");
+    expect(baseRow.style.clipPath === "" || baseRow.style.clipPath === "none").toBe(true);
+    expect(activePill).toHaveClass("opacity-100");
+
+    // Start on slot 0 (clientX = 26) -> drag to slot 2.2 (clientX = 114, checklist)
     act(() => {
-      fireEvent.pointerDown(mobileNav, { pointerId: 1, clientX: 31 });
-      fireEvent.pointerMove(mobileNav, { pointerId: 1, clientX: 141 });
+      fireEvent.pointerDown(mobileNav, { pointerId: 1, clientX: 26 });
+      fireEvent.pointerMove(mobileNav, { pointerId: 1, clientX: 114 });
     });
 
-    // While scrubbing, pill follows fractional position and screen wrapper tracks sub-slot drag
-    expect(activePill.style.transform).toContain("translate3d(220.00%");
-    expect(activePill.style.transform).toContain("scale(1.06)");
-    expect(screenFollowWrapper.style.transform).toContain("translate3d(-11.2px");
+    // While scrubbing: resting pill fades, droplet follows the pointer, screen wrapper tracks sub-slot drag
+    expect(activePill.style.transform).toContain("translate3d(220.25%");
+    expect(activePill).toHaveClass("opacity-0");
+    // Reduced motion snaps the springs: droplet is fully open, centered on slot ~2.2 (clientX 114)
+    expect(droplet.dataset.open).toBe("true");
+    expect(droplet.style.visibility).toBe("visible");
+    // slot = (114 - 5) / (242 / 6) - 0.5 = 2.2025; x = (2.2025 + 0.5) * (242 / 6) = 109 (row-local); left = 5 + x - 43 = 71
+    expect(droplet.style.transform).toContain("translate3d(71.00px");
+    const mirror = screen.getByTestId("mobile-dock-droplet-mirror");
+    // worldTx = 86 / 2 - 109 * 0.90 = -55.10
+    expect(mirror.style.transform).toContain("translate3d(-55.10px");
+    expect(mirror.style.transform).toContain("scale(0.9)");
+    // Native evenodd hole-punch removes the base icons under the droplet (no ghosting)
+    expect(baseRow.style.clipPath).toContain("polygon(evenodd");
+    expect(screenFollowWrapper.style.transform).toContain("translate3d(-11.3");
 
-    // Release pointer -> snaps to slot 2 (200%) and clears temporary drag offset
+    // Release pointer -> snaps to slot 2 (200%), droplet disappears, drag offset clears
     act(() => {
-      fireEvent.pointerUp(mobileNav, { pointerId: 1, clientX: 141 });
+      fireEvent.pointerUp(mobileNav, { pointerId: 1, clientX: 114 });
     });
 
     expect(activePill.style.transform).toContain("translate3d(200.00%");
     expect(activePill.style.transform).toContain("scale(1)");
+    expect(activePill).toHaveClass("opacity-100");
+    expect(droplet.dataset.open).toBe("false");
+    expect(droplet.style.visibility).toBe("hidden");
+    expect(baseRow.style.clipPath === "" || baseRow.style.clipPath === "none").toBe(true);
     expect(screenFollowWrapper.style.transform).toBe("");
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 
   it("synchronizes URL path across /trips, /trips/:tripId, and upgrades legacy ?tripId= links", async () => {
